@@ -1021,7 +1021,7 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
   }
 
   // ---------- хүргэлт ----------
-  var DTABS = [["ready", "Хүргэлтэнд гаргах"], ["shipped", "Хүргэлтэнд гарсан"], ["delivered", "Хүргэгдсэн"], ["all", "Бүгд"]];
+  var DTABS = [["ready", "Хүргэлтэд гаргах"], ["shipped", "Хүргэлтэд гарсан"], ["delivered", "Хүргэгдсэн"], ["all", "Бүгд"]];
   function inTab(o, t) {
     if (t === "ready") return o.status === "paid" && (o.fulfil === "new" || o.fulfil === "confirmed");
     if (t === "shipped" || t === "delivered") return o.fulfil === t;
@@ -1046,7 +1046,7 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
     if (currentPage() === "delivery") setSub(tabLabel() + " · " + list.length + " захиалга · " + updatedAt);
     if (!list.length) return empty($("deliveryTable"), "Энд захиалга алга");
     table($("deliveryTable"), ["№ / Огноо", "Захиалагч", "Хаяг", "Бараа", N("Дүн"), "Явц", "Хүргэлтийн тэмдэглэл", ""], list.map(function (o) {
-      var next = o.fulfil === "shipped" ? ["delivered", "Хүргэгдсэн болгох"] : inTab(o, "ready") ? ["shipped", "Хүргэлтэнд гаргах"] : null;
+      var next = o.fulfil === "shipped" ? ["delivered", "Хүргэгдсэн болгох"] : inTab(o, "ready") ? ["shipped", "Хүргэлтэд гаргах"] : null;
       var go = next ? btn(next[1], function () { go.disabled = true; update(o, { fulfil: next[0] }); }, "pri") : null;
       var note = h("input", { className: "note noprint", value: o.deliveryNote || "", maxLength: 300, placeholder: "Жолооч, цаг, тэмдэглэл" });
       note.onchange = function () { update(o, { deliveryNote: note.value }); };
@@ -1068,7 +1068,7 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
   $("dq").addEventListener("input", drawDelivery);
   $("printDelivery").onclick = function () { setSub("Хүргэлтийн жагсаалт · " + tabLabel() + " · " + deliveryList().length + " захиалга · " + stamp(new Date())); window.print(); };
   $("csvDelivery").onclick = function () {
-    csv("hurgelt-" + dayKey(new Date()) + ".csv", [["№", "Огноо", "Нэр", "Утас", "Хаяг", "Тайлбар", "Бараа", "Дүн (₮)", "Төлбөр", "Явц", "Хүргэлтэнд гарсан", "Хүргэгдсэн", "Хүргэлтийн тэмдэглэл"]]
+    csv("hurgelt-" + dayKey(new Date()) + ".csv", [["№", "Огноо", "Нэр", "Утас", "Хаяг", "Тайлбар", "Бараа", "Дүн (₮)", "Төлбөр", "Явц", "Хүргэлтэд гарсан", "Хүргэгдсэн", "Хүргэлтийн тэмдэглэл"]]
       .concat(deliveryList().map(function (o) { return [o.orderNo, stamp(o.time), o.name, o.phone, o.address, o.note,
         o.items.map(function (i) { return i.name + " x" + i.qty; }).join("; "), o.total, o.status === "paid" ? "Төлөгдсөн" : "Төлөгдөөгүй", FUL[o.fulfil][0],
         o.shippedAt ? stamp(o.shippedAt) : "", o.deliveredAt ? stamp(o.deliveredAt) : "", o.deliveryNote || ""]; })));
@@ -1128,7 +1128,7 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
   $("csvBal").onclick = function () {
     var past = balAt != null, d = new Date(past ? balAt : Date.now());
     csv("uldegdel-" + dayKey(d) + (past ? "-" + pad(d.getHours()) + pad(d.getMinutes()) : "") + ".csv",
-      [["Бараа", "Ангилал", "Зарах үнэ (₮)", past ? "Үлдэгдэл " + balWhen() + " (ш)" : "Үлдэгдэл (ш)", "Төлөв"].concat(past ? ["Одоогийн үлдэгдэл (ш)", "Түүнээс хойшхи өөрчлөлт"] : [], ["Үнийн дүн (₮)"])]
+      [["Бараа", "Ангилал", "Зарах үнэ (₮)", past ? "Үлдэгдэл " + balWhen() + " (ш)" : "Үлдэгдэл (ш)", "Төлөв"].concat(past ? ["Одоогийн үлдэгдэл (ш)", "Түүнээс хойших өөрчлөлт"] : [], ["Үнийн дүн (₮)"])]
       .concat(lastBal.map(function (x) { return [x.p.name, x.p.category || "", x.p.price, x.n, x.n <= 0 ? "Дууссан" : x.n <= LOW ? "Цөөн үлдсэн" : "Хангалттай"]
         .concat(past ? [x.cur, x.cur - x.n] : [], [Math.max(0, x.n) * x.p.price]); })));
   };

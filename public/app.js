@@ -336,7 +336,7 @@
   function paid() {
     if (!pending) return;
     clearInterval(pollTimer);
-    $("doneText").textContent = "Захиалгын дугаар: #" + pending.orderNo + ". Төлсөн дүн: " + money(pending.total) + ". Бид удахгүй " + pending.phone + " дугаарт холбогдож хүргэлтээ тохирно.";
+    $("doneText").textContent = "Захиалгын дугаар: #" + pending.orderNo + ". Төлсөн дүн: " + money(pending.total) + ". Бид удахгүй " + pending.phone + " дугаарт холбогдож хүргэлтээ тохиролцоно.";
     pending = null;
     showStage("done");
   }
