@@ -264,8 +264,8 @@
     $("dSum").textContent = dQty + " ширхэг" + freeText(p, dQty) + " = " + money(lineTotal(p, dQty));
     $("dSum").hidden = dQty < 2 && !freePer(p);
     var off = shipOff(p, dQty);
-    $("dOff").textContent = "✓ Хүргэлтийн " + money(off) + " хасагдлаа (" + money(p.price) + " × " + dQty + " − " + money(off) + ")";
-    $("dOff").hidden = !off;
+    $("dOff").textContent = off ? "✓ Олныг авсан тул " + money(off) + " хөнгөлөлттэй" : "Олныг авахад хөнгөлөлттэй";
+    $("dOff").hidden = !(p.shipIn > 0 && p.shipIn < p.price);
   }
   $("dMinus").onclick = function () { dQty = Math.max(1, dQty - 1); drawQty(); };
   $("dPlus").onclick = function () { dQty = Math.min(Math.max(1, maxQty(dProduct)), dQty + 1); drawQty(); };
@@ -299,7 +299,7 @@
       var info = el("div", "item-info");
       info.appendChild(el("b", null, p.name));
       var lo = shipOff(p, cart[id]);
-      info.appendChild(el("small", null, money(p.price) + " × " + cart[id] + (lo ? " − " + money(lo) + " хүргэлт" : "") + " = " + money(lineTotal(p, cart[id]))));
+      info.appendChild(el("small", null, money(p.price) + " × " + cart[id] + (lo ? " − " + money(lo) + " хөнгөлөлт" : "") + " = " + money(lineTotal(p, cart[id]))));
       if (freePer(p)) { // урамшуулал: хэдийг авч, хэд нь үнэгүй дагалдаж байгааг тод харуулна
         var f = cart[id] * freePer(p);
         info.appendChild(el("span", "gift", "🎁 " + cart[id] + " авсан тул " + f + " ширхэг ҮНЭГҮЙ · нийт " + (cart[id] + f) + " ширхэг очно"));
@@ -319,7 +319,7 @@
     var t = $("totals");
     t.textContent = "";
     if (c.count) {
-      [["Барааны дүн", money(c.sub + c.off), ""]].concat(c.off ? [["Олноор авсны хүргэлтийн хөнгөлөлт", "−" + money(c.off), "gift-row"]] : [], c.free ? [["🎁 Үнэгүй дагалдах бараа", c.free + " ширхэг · 0₮", "gift-row"]] : [], [["Хүргэлт", c.delivery ? money(c.delivery) : "Үнэгүй", ""], ["Нийт", money(c.total), "sum"]])
+      [["Барааны дүн", money(c.sub + c.off), ""]].concat(c.off ? [["Олныг авсны хөнгөлөлт", "−" + money(c.off), "gift-row"]] : [], c.free ? [["🎁 Үнэгүй дагалдах бараа", c.free + " ширхэг · 0₮", "gift-row"]] : [], [["Хүргэлт", c.delivery ? money(c.delivery) : "Үнэгүй", ""], ["Нийт", money(c.total), "sum"]])
         .forEach(function (r) {
           var d = el("div", r[2]);
           d.appendChild(el("span", null, r[0]));
