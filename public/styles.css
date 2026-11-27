@@ -123,7 +123,9 @@ h2 { font-size: 1.6rem; margin-top: 56px; margin-bottom: 20px; }
 .qty { display: flex; align-items: center; gap: 6px; }
 .qty button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); font-size: 1rem; cursor: pointer; }
 .qty span { min-width: 20px; text-align: center; font-weight: 700; }
+.gift { display: inline-block; margin-top: 5px; background: #fdecea; color: #b3261e; border: 1px dashed #e7a09a; border-radius: 8px; padding: 4px 8px; font-size: .84rem; font-weight: 700; line-height: 1.35; }
 .totals { margin: 14px 0 6px; }
+.totals .gift-row { color: #b3261e; font-weight: 700; }
 .totals div { display: flex; justify-content: space-between; padding: 3px 0; color: var(--muted); }
 .totals .sum { color: var(--ink); font-weight: 800; font-size: 1.15rem; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 10px; }
 form h4 { margin-top: 18px; }
