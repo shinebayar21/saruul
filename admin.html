@@ -406,6 +406,15 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
               <div id="setSocial"></div>
             </div>
             <div class="panel">
+              <div class="panel-head"><h2>Мэдэгдэл</h2><span class="muted">Шинэ захиалга орж ирэх, төлбөр төлөгдөх үед энэ төхөөрөмж дээр мэдэгдэл гарна. Админ хуудас хаалттай байсан ч ирнэ. Компьютер, утас бүр дээр тусад нь асаана.</span></div>
+              <div class="acts">
+                <button class="btn pri" id="pushOn" type="button">🔔 Мэдэгдэл асаах</button>
+                <button class="btn" id="pushTest" type="button" hidden>Туршиж үзэх</button>
+                <button class="btn danger" id="pushOff" type="button" hidden>Унтраах</button>
+              </div>
+              <p class="msg muted" id="pushMsg" style="margin-top:10px"></p>
+            </div>
+            <div class="panel">
               <div class="panel-head"><h2>Дансны мэдээлэл</h2><span class="muted">QR төлбөр үүсэхгүй үед захиалагчид энэ данс харагдана. Банкны нэр, дансны дугаар хоёр хоосон бол харагдахгүй.</span></div>
               <div class="form" id="setBank"></div>
             </div>
@@ -1453,6 +1462,52 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
       if (ex.field && setI[ex.field]) { setI[ex.field].classList.add("bad"); setI[ex.field].focus(); }
     }).then(function () { $("setSave").disabled = false; });
   });
+
+  // ---------- мэдэгдэл (Web Push, /sw.js) ----------
+  var pushOk = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  function b64key(s) {
+    s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "=";
+    var raw = atob(s), a = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) a[i] = raw.charCodeAt(i);
+    return a;
+  }
+  var pushSub = function () { return navigator.serviceWorker.getRegistration("/").then(function (r) { return r ? r.pushManager.getSubscription() : null; }); };
+  function pushState(msg) {
+    if (!pushOk) {
+      $("pushOn").disabled = true;
+      $("pushMsg").textContent = "Энэ хөтөч мэдэгдэл дэмжихгүй байна. iPhone дээр: Safari → Хуваалцах → «Add to Home Screen» хийгээд тэндээс нээж асаана.";
+      return;
+    }
+    pushSub().then(function (s) {
+      $("pushOn").hidden = !!s; $("pushOff").hidden = $("pushTest").hidden = !s;
+      $("pushMsg").textContent = msg || (s ? "✓ Энэ төхөөрөмж дээр мэдэгдэл асаалттай" :
+        Notification.permission === "denied" ? "⚠ Хөтөч дээр энэ сайтын мэдэгдэл хориотой байна — хаягийн мөрний зүүн талын тэмдгээр зөвшөөрнө үү" : "Энэ төхөөрөмж дээр унтраалттай");
+    }).catch(function () { $("pushMsg").textContent = msg || ""; });
+  }
+  $("pushOn").onclick = function () {
+    $("pushMsg").textContent = "Асааж байна…";
+    Notification.requestPermission().then(function (perm) {
+      if (perm !== "granted") throw new Error("Мэдэгдлийг зөвшөөрөөгүй байна");
+      return Promise.all([navigator.serviceWorker.register("/sw.js"), api("/api/admin/push")]);
+    }).then(function (r) {
+      return navigator.serviceWorker.ready.then(function (reg) {
+        return reg.pushManager.getSubscription().then(function (old) { return old ? old.unsubscribe() : null; }) // хуучин түлхүүртэй бүртгэл үлдсэн бол шинэчилнэ
+          .then(function () { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64key(r[1].publicKey) }); });
+      });
+    }).then(function (sub) { return api("/api/admin/push/subscribe", { subscription: sub.toJSON() }); })
+      .then(function () { pushState(); }).catch(function (e) { pushState("⚠ " + errText(e)); });
+  };
+  $("pushOff").onclick = function () {
+    pushSub().then(function (s) {
+      if (!s) return;
+      return s.unsubscribe().then(function () { return api("/api/admin/push/unsubscribe", { endpoint: s.endpoint }); });
+    }).then(function () { pushState(); }).catch(function (e) { pushState("⚠ " + errText(e)); });
+  };
+  $("pushTest").onclick = function () {
+    api("/api/admin/push/test", {}).then(function (j) { pushState(j.sent ? "✓ Туршилтын мэдэгдэл " + j.sent + " төхөөрөмж рүү илгээгдлээ" : "⚠ Илгээж чадсангүй — унтраагаад дахин асааж үзнэ үү"); })
+      .catch(function (e) { pushState("⚠ " + errText(e)); });
+  };
+  pushState();
 
   // ---------- удирдлага ----------
   Object.keys(FUL).forEach(function (k) { $("fFul").appendChild(h("option", { value: k, text: FUL[k][0] })); });

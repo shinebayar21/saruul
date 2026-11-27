@@ -8,6 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const crypto = require("crypto");
+const webpush = require("web-push");
 const pay = require("./payments");
 
 const PORT = process.env.PORT || 4321;
@@ -19,6 +20,7 @@ const PRODUCTS = path.join(__dirname, "products.json");
 const STOCK = path.join(__dirname, "stock.json");
 const SETTINGS = path.join(__dirname, "settings.json");
 const CATS = path.join(__dirname, "categories.json");
+const PUSH = path.join(__dirname, "push.json");
 const UPLOADS = path.join(PUBLIC, "images", "products");
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -127,6 +129,37 @@ function syncStock(o) {
   console.log(`Үлдэгдэл: захиалга #${o.orderNo} ${hold ? "хасагдлаа" : "буцаагдлаа"}`);
 }
 
+// ---------- админы мэдэгдэл (Web Push) ----------
+// push.json: VAPID түлхүүр (анх хэрэглэхэд үүснэ) + мэдэгдэл асаасан төхөөрөмжүүд. Асаах: админ → Тохиргоо → Мэдэгдэл.
+function readPush() {
+  let p = readData(PUSH, null);
+  if (!p || !p.publicKey || !p.privateKey) {
+    const k = webpush.generateVAPIDKeys();
+    p = { publicKey: k.publicKey, privateKey: k.privateKey, subs: [] };
+    writeData(PUSH, p);
+  }
+  if (!Array.isArray(p.subs)) p.subs = [];
+  return p;
+}
+const mnt = (n) => Number(n).toLocaleString("en-US") + "₮";
+// Бүх төхөөрөмж рүү илгээнэ; захиалгын урсгалыг хэзээ ч саатуулахгүй (алдаа зөвхөн логт). Амжилттай илгээсэн тоог буцаана.
+function notifyAdmins(title, body) {
+  let p;
+  try { p = readPush(); } catch (e) { console.error("Мэдэгдэл:", e.message); return Promise.resolve(0); }
+  if (!p.subs.length) return Promise.resolve(0);
+  const payload = JSON.stringify({ title, body, url: "/admin#orders" });
+  const opts = { TTL: 86400, urgency: "high", vapidDetails: { subject: /^https:\/\//.test(SITE_URL) ? SITE_URL : "https://saruul.store", publicKey: p.publicKey, privateKey: p.privateKey } };
+  return Promise.all(p.subs.map((s) => webpush.sendNotification(s, payload, opts).then(() => "", (e) => {
+    if (e.statusCode === 404 || e.statusCode === 410) return s.endpoint; // төхөөрөмж мэдэгдлээ унтраасан
+    console.error("Мэдэгдэл илгээхэд алдаа:", e.statusCode || e.message);
+    return null;
+  }))).then((r) => {
+    const dead = r.filter(Boolean);
+    if (dead.length) { const cur = readPush(); cur.subs = cur.subs.filter((s) => !dead.includes(s.endpoint)); writeData(PUSH, cur); }
+    return r.filter((x) => x === "").length;
+  }).catch((e) => { console.error("Мэдэгдэл:", e.message); return 0; });
+}
+
 function readOrders() {
   try { return JSON.parse(fs.readFileSync(ORDERS, "utf8")); } catch { return []; }
 }
@@ -142,6 +175,7 @@ function markPaid(match) {
     syncStock(o);
     writeOrders(orders);
     console.log(`Төлбөр төлөгдлөө #${o.orderNo}: ${o.total}₮`);
+    notifyAdmins("✅ Төлбөр төлөгдлөө #" + o.orderNo, o.name + " · " + o.phone + " · " + mnt(o.total));
   }
   return o;
 }
@@ -249,6 +283,7 @@ async function handleOrder(req, res) {
   orders.push(order);
   writeOrders(orders);
   console.log(`Шинэ захиалга #${order.orderNo}: ${name} ${phone} — ${order.total}₮ (${bank ? "дансаар шилжүүлнэ" : "төлбөр хүлээж байна"})`);
+  notifyAdmins("🛒 Шинэ захиалга #" + order.orderNo, name + " · " + phone + " · " + mnt(order.total) + " · " + (bank ? "дансаар шилжүүлнэ" : "төлбөр хүлээж байна"));
   send(res, 200, {
     ok: true, orderNo: order.orderNo, token: order.token, total: order.total,
     payment: bank ? { bank } : { qrImage: invoice.qrImage, links: invoice.links || [], demo: pay.demo, demoPay: DEMO_PAY },
@@ -621,12 +656,39 @@ async function adminSaveSettings(req, res) {
   send(res, 200, { ok: true, settings: s });
 }
 
-const ADMIN_GET = { "/api/admin/orders": adminOrders, "/api/admin/products": adminProducts, "/api/admin/stock": adminStock, "/api/admin/settings": adminSettings };
+function adminPush(req, res) {
+  const p = readPush();
+  send(res, 200, { publicKey: p.publicKey, devices: p.subs.length });
+}
+async function adminPushSubscribe(req, res) {
+  const b = await readJson(req), s = b && b.subscription, k = s && s.keys;
+  const str = (v, max) => typeof v === "string" && v.length > 0 && v.length <= max;
+  if (!s || !str(s.endpoint, 1000) || !/^https:\/\//.test(s.endpoint) || !k || !str(k.p256dh, 200) || !str(k.auth, 100)) return send(res, 400, { error: "Буруу хүсэлт" });
+  const p = readPush();
+  p.subs = p.subs.filter((x) => x.endpoint !== s.endpoint);
+  p.subs.push({ endpoint: s.endpoint, keys: { p256dh: k.p256dh, auth: k.auth }, addedAt: new Date().toISOString() });
+  p.subs = p.subs.slice(-20);
+  writeData(PUSH, p);
+  send(res, 200, { ok: true, devices: p.subs.length });
+}
+async function adminPushUnsubscribe(req, res) {
+  const b = await readJson(req), p = readPush();
+  p.subs = p.subs.filter((x) => !b || x.endpoint !== b.endpoint);
+  writeData(PUSH, p);
+  send(res, 200, { ok: true, devices: p.subs.length });
+}
+async function adminPushTest(req, res) {
+  const sent = await notifyAdmins("🔔 Туршилтын мэдэгдэл", "Saruul Store — мэдэгдэл ажиллаж байна");
+  send(res, 200, { ok: true, sent });
+}
+
+const ADMIN_GET = { "/api/admin/push": adminPush, "/api/admin/orders": adminOrders, "/api/admin/products": adminProducts, "/api/admin/stock": adminStock, "/api/admin/settings": adminSettings };
 const ADMIN_POST = {
   "/api/admin/order": adminUpdate, "/api/admin/product": adminSaveProduct, "/api/admin/product/delete": adminDeleteProduct,
   "/api/admin/products/order": adminOrderProducts, "/api/admin/categories": adminSaveCategories,
   "/api/admin/upload": adminUpload, "/api/admin/stock": adminStockDoc, "/api/admin/stock/void": adminVoidDoc,
   "/api/admin/settings": adminSaveSettings,
+  "/api/admin/push/subscribe": adminPushSubscribe, "/api/admin/push/unsubscribe": adminPushUnsubscribe, "/api/admin/push/test": adminPushTest,
 };
 
 seedProducts();
