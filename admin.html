@@ -299,6 +299,7 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
           <select id="pStatus"><option value="">Төлөв: бүгд</option><option value="on">Идэвхтэй</option><option value="off">Нуусан</option></select>
           <select id="pStock"><option value="">Үлдэгдэл: бүгд</option><option value="in">Үлдэгдэлтэй</option><option value="low">Цөөн үлдсэн</option><option value="out">Дууссан</option></select>
           <select id="pSort"><option value="site">Эрэмбэ: сайтын дараалал</option><option value="rev">Орлогоор</option><option value="qty">Зарагдсан тоогоор</option><option value="stock">Үлдэгдэл цөөн нь эхэнд</option><option value="new">Шинэ нь эхэнд</option><option value="name">Нэрээр</option><option value="price">Үнэ: бага → их</option><option value="priceDesc">Үнэ: их → бага</option></select>
+          <button class="btn" id="catBtn" type="button">☰ Ангилал</button>
           <button class="btn pri" id="newProduct" type="button">+ Шинэ бараа бүртгэх</button>
         </div>
         <div class="panel">
@@ -426,7 +427,7 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
   var DTYPE = { "in": ["Орлого", "good", 1], "out": ["Зарлага", "info", -1], "act": ["АКТ", "bad", -1], "sale": ["Борлуулалт", "warn", -1], "return": ["Буцаалт", "mute", 1] };
   var REASONS = ["гэмтсэн", "хугацаа дууссан", "дутагдал", "бусад"];
   var LOW = 5; // ийм буюу түүнээс цөөн бол "Цөөн үлдсэн"
-  var key = "", orders = [], products = [], docs = [], levels = {}, timer, lastProd = {}, updatedAt = "";
+  var key = "", orders = [], products = [], categories = [], docs = [], levels = {}, timer, lastProd = {}, updatedAt = "";
   var dTab = "ready", sTab = "bal", lastBal = [], lastHist = [];
   // Нэг хугацаа бүх хуудсанд: p = "1" | "7" | "30" | "month" | "prev" | "0" (бүгд) | "custom" (from–to)
   var per = { p: "7", from: "", to: "" }, grp = "day", balAt = null, lastSales = null, lastPR = [], prSort = { k: "rev", d: -1 };
@@ -468,7 +469,7 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
   function load() {
     return Promise.all([api("/api/admin/orders"), api("/api/admin/products"), api("/api/admin/stock")]).then(function (r) {
       var j = r[0];
-      orders = j.orders; products = r[1].products; docs = r[2].docs; levels = r[2].levels;
+      orders = j.orders; products = r[1].products; categories = r[1].categories || []; docs = r[2].docs; levels = r[2].levels;
       $("login").style.display = "none";
       $("demoNote").hidden = !j.demo; $("keyNote").hidden = !j.defaultKey;
       var n = new Date();
@@ -858,10 +859,43 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
   $("printProdRep").onclick = function () { setSub(perLabel() + " · хэвлэсэн " + stamp(new Date())); window.print(); };
 
   // ---------- бараа ----------
-  function cats() {
-    var c = {};
-    products.forEach(function (p) { if (p.category) c[p.category] = 1; });
-    return Object.keys(c).sort();
+  function cats() { return categories.slice(); }
+  // Ангилал бүртгэх / нэр солих / дараалал / устгах. Дараалал нь дэлгүүрийн нүүрэнд мөрүүд харагдах дараалал.
+  function categoryModal() {
+    var box = h("div"), err = h("p", { className: "err" });
+    var save = function (body) { return api("/api/admin/categories", body).then(load).then(draw1).catch(function (e) { err.textContent = "⚠ " + errText(e); }); };
+    function draw1() {
+      box.textContent = ""; err.textContent = "";
+      box.appendChild(h("p", { className: "muted", text: "Дэлгүүрийн нүүрэнд ангилал бүр нэг мөр болж, энэ дарааллаар харагдана. Ангилалгүй бараа хамгийн доор гарна." }));
+      var rows = categories.map(function (c, i) {
+        var n = products.filter(function (p) { return p.category === c; }).length;
+        var mv = function (to) { var l = categories.slice(); l.splice(to, 0, l.splice(i, 1)[0]); save({ list: l }); };
+        return [h("b", { text: (i + 1) + ". " + c }), N(n + " бараа"), h("div", { className: "acts" }, [
+          btn("▲", function () { mv(i - 1); }, "", { disabled: i === 0, title: "Дээш" }),
+          btn("▼", function () { mv(i + 1); }, "", { disabled: i === categories.length - 1, title: "Доош" }),
+          btn("Нэр солих", function () { var to = prompt("Ангиллын шинэ нэр:", c); if (to && to.trim() && to.trim() !== c) save({ rename: { from: c, to: to.trim() } }); }),
+          btn("Устгах", function () {
+            if (!confirm("«" + c + "» ангиллыг устгах уу?" + (n ? " Энэ ангиллын " + n + " бараа устахгүй, ангилалгүй болно." : ""))) return;
+            save({ list: categories.filter(function (x) { return x !== c; }) });
+          }, "danger")])];
+      });
+      var t = h("table");
+      if (rows.length) table(t, ["Ангилал", N("Бараа"), ""], rows); else empty(t, "Ангилал бүртгээгүй байна");
+      box.appendChild(h("div", { className: "scroll" }, [t]));
+      var inp = h("input", { maxLength: 60, placeholder: "Шинэ ангиллын нэр" }), add = h("button", { type: "submit", className: "btn pri", text: "+ Нэмэх" });
+      var f = h("form", { className: "tools" }, [inp, add]);
+      f.style.marginTop = "14px";
+      f.onsubmit = function (e) {
+        e.preventDefault();
+        var v = inp.value.trim();
+        if (!v) return inp.focus();
+        if (categories.indexOf(v) >= 0) { err.textContent = "⚠ Ийм нэртэй ангилал аль хэдийн байна"; return; }
+        save({ list: categories.concat([v]) });
+      };
+      box.appendChild(f); box.appendChild(err);
+    }
+    draw1();
+    openModal("Ангилал", box);
   }
   function drawProducts() {
     var prod = lastProd;
@@ -946,7 +980,7 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
       name: h("input", { value: p.name, maxLength: 120 }),
       price: h("input", { type: "number", min: 0, step: 100, value: p.price }),
       oldPrice: h("input", { type: "number", min: 0, step: 100, value: p.oldPrice || "", placeholder: "Хямдралын өмнөх үнэ" }),
-      category: h("input", { value: p.category || "", maxLength: 60, placeholder: "Жишээ нь: Арьс арчилгаа" }),
+      category: h("select", null, [h("option", { value: "", text: "— Ангилалгүй —" })].concat(cats().map(function (c) { return h("option", { value: c, text: c }); }))),
       freePer: h("input", { type: "number", min: 0, max: 10, step: 1, value: p.freePer || 0, title: "0 = урамшуулалгүй. 1 = 1 авахад 1 үнэгүй, 2 авахад 2 үнэгүй" }),
       shipIn: h("input", { type: "number", min: 0, step: 100, value: p.shipIn || "", placeholder: "0", title: "Нэг ширхэгийн үнэд шингэсэн хүргэлтийн мөнгө. Ижил бараанаас 2 дахь ширхгээс эхлэн хасагдана." }),
       badge: h("input", { value: p.badge || "", maxLength: 30, placeholder: "Шинэ, Хямдрал, Багц…" }),
@@ -975,8 +1009,7 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
     bPick.oninput = function () { bColor = bPick.value.toLowerCase(); drawBadgeColor(true); };
     I.badge.addEventListener("input", function () { bPrev.textContent = I.badge.value.trim() || "Тэмдэг"; });
     drawBadgeColor();
-    var dl = h("datalist", { id: "catList" }, cats().map(function (c) { return h("option", { value: c }); }));
-    I.category.setAttribute("list", "catList");
+    I.category.value = categories.indexOf(p.category) >= 0 ? p.category : "";
     var mainBox = h("div", { className: "imgs" }), moreBox = h("div", { className: "imgs" }), err = h("p", { className: "err" });
     function thumbEl(src, onRemove) { return h("div", { className: "im" }, [h("img", { src: imgSrc(src), alt: "" }), btnX(onRemove)]); }
     function btnX(fn) { var b = h("button", { type: "button", title: "Хасах", text: "✕" }); b.onclick = fn; return b; }
@@ -1009,7 +1042,7 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
       fld("Дэлгэрэнгүй тайлбар", I.details, "wide"), fld("Үндсэн зураг", mainBox, "wide"), fld("Нэмэлт зургууд (12 хүртэл)", moreBox, "wide"),
       isNew ? fld("Эхний үлдэгдэл (ш)", I.initial) : null,
       h("label", { className: "f check" + (isNew ? "" : " wide") }, [I.active, "Дэлгүүрт харуулах (идэвхтэй)"]),
-      dl, err, h("div", { className: "form-foot" }, [cancel, save]),
+      err, h("div", { className: "form-foot" }, [cancel, save]),
     ]);
     form.onsubmit = function (e) {
       e.preventDefault();
@@ -1029,6 +1062,7 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
     openModal(isNew ? "Шинэ бараа бүртгэх" : "Бараа засах", form);
   }
   $("newProduct").onclick = function () { productForm(null); };
+  $("catBtn").onclick = categoryModal;
   ["pq", "pCat", "pStatus", "pStock", "pSort"].forEach(function (id) { $(id).addEventListener("input", drawProducts); });
 
   // ---------- захиалгын жагсаалт ----------

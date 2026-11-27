@@ -188,8 +188,22 @@
   }
   // Барааны хуудсанд бусад БҮХ бараа нэг мөрөнд, хажуу тийш гүйлгэж үзнэ
   var list = PAGE_ID ? PRODUCTS.filter(function (p) { return p.id !== PAGE_ID; }) : PRODUCTS;
-  if (PAGE_ID) $("grid").classList.add("row");
-  list.forEach(function (p) { $("grid").appendChild(card(p)); });
+  if (PAGE_ID) { $("grid").classList.add("row"); list.forEach(function (p) { $("grid").appendChild(card(p)); }); }
+  else {
+    // Нүүр хуудас: ангилал бүр нэг мөр (админд тавьсан дарааллаар), хажуу тийш гүйлгэнэ. Ангилалгүй бараа хамгийн доор.
+    var CATS = window.CATEGORIES || [];
+    var groups = CATS.map(function (c) { return [c, PRODUCTS.filter(function (p) { return p.category === c; })]; }).filter(function (g) { return g[1].length; });
+    var rest = PRODUCTS.filter(function (p) { return CATS.indexOf(p.category) < 0; });
+    if (rest.length) groups.push([groups.length ? "Бусад" : "", rest]);
+    $("grid").className = "cats";
+    groups.forEach(function (g) {
+      var sec = el("div", "cat"), row = el("div", "grid row");
+      if (g[0]) sec.appendChild(el("h3", "cat-title", g[0]));
+      g[1].forEach(function (p) { row.appendChild(card(p)); });
+      sec.appendChild(row);
+      $("grid").appendChild(sec);
+    });
+  }
 
   // ---------- барааны хуудас /p/<id> ----------
   var dProduct = null, dQty = 1;

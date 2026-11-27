@@ -70,6 +70,8 @@ h2 { font-size: 1.6rem; margin-top: 56px; margin-bottom: 20px; }
 
 /* products */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+.cat { margin-bottom: 18px; }
+.cat-title { font-family: var(--serif); font-size: 1.2rem; font-weight: 600; margin: 0 0 8px; color: var(--brand-dark); }
 .grid.row { display: flex; overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; padding: 4px 2px 14px; margin: 0 -2px; scrollbar-width: thin; }
 .grid.row .card { flex: 0 0 230px; scroll-snap-align: start; }
 @media (max-width: 600px) { .grid.row .card { flex-basis: 68vw; } }

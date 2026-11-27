@@ -18,6 +18,7 @@ const ORDERS = path.join(__dirname, "orders.json");
 const PRODUCTS = path.join(__dirname, "products.json");
 const STOCK = path.join(__dirname, "stock.json");
 const SETTINGS = path.join(__dirname, "settings.json");
+const CATS = path.join(__dirname, "categories.json");
 const UPLOADS = path.join(PUBLIC, "images", "products");
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -33,6 +34,15 @@ function readData(file, def) {
 const writeData = (file, v) => fs.writeFileSync(file, JSON.stringify(v, null, 2));
 const readProducts = () => readData(PRODUCTS, []);
 const readStock = () => readData(STOCK, []);
+// Ангилал: нэрсийн жагсаалт, дараалал нь дэлгүүрт харагдах дараалал (админ → Бараа → Ангилал).
+// Файл байхгүй бол бараанууд дээр бичигдсэн ангиллаас үүсгэнэ.
+function readCategories() {
+  const saved = readData(CATS, null);
+  if (Array.isArray(saved)) return saved.filter((c) => typeof c === "string" && c);
+  const out = [];
+  for (const p of readProducts()) if (p.category && !out.includes(p.category)) out.push(p.category);
+  return out;
+}
 
 // SHOP тохиргоо public/products.js-д үлдэнэ
 function loadShopFile() {
@@ -363,7 +373,7 @@ async function adminUpdate(req, res) {
 
 function adminProducts(req, res) {
   const s = stockLevels();
-  send(res, 200, { products: readProducts().map((p) => ({ ...p, stock: s[p.id] || 0 })) });
+  send(res, 200, { products: readProducts().map((p) => ({ ...p, stock: s[p.id] || 0 })), categories: readCategories() });
 }
 
 async function adminSaveProduct(req, res) {
@@ -372,6 +382,7 @@ async function adminSaveProduct(req, res) {
   const f = productFields(b);
   if ("name" in f && !f.name) return send(res, 400, { error: "Барааны нэр оруулна уу" });
   if ("price" in f && !(f.price > 0)) return send(res, 400, { error: "Үнэ оруулна уу" });
+  if (f.category && !readCategories().includes(f.category)) f.category = ""; // зөвхөн бүртгэлтэй ангилал
   if (f.shipIn > 0 && "price" in f && f.shipIn >= f.price) return send(res, 400, { error: "Хүргэлтийн мөнгө барааны үнээс бага байх ёстой" });
   const products = readProducts();
   let p;
@@ -396,6 +407,31 @@ async function adminSaveProduct(req, res) {
     }
   }
   send(res, 200, { ok: true, product: p });
+}
+
+// Ангиллын жагсаалт хадгалах: { list: [нэрс шинэ дарааллаар] } (нэмэх, устгах, зөөх) эсвэл { rename: { from, to } }.
+// Устгасан ангиллын бараанууд ангилалгүй болно; нэр солиход бараанууд дагаж солигдоно.
+async function adminSaveCategories(req, res) {
+  const b = await readJson(req, 60000);
+  if (!b) return send(res, 400, { error: "Буруу хүсэлт" });
+  let list = readCategories();
+  const products = readProducts();
+  if (b.rename && typeof b.rename === "object") {
+    const from = clean(b.rename.from, 60), to = clean(b.rename.to, 60), i = list.indexOf(from);
+    if (i < 0) return send(res, 404, { error: "Ангилал олдсонгүй" });
+    if (!to) return send(res, 400, { error: "Ангиллын нэр оруулна уу" });
+    if (to !== from && list.includes(to)) return send(res, 400, { error: "Ийм нэртэй ангилал аль хэдийн байна" });
+    list[i] = to;
+    products.forEach((p) => { if (p.category === from) p.category = to; });
+  } else if (Array.isArray(b.list)) {
+    const next = [];
+    for (const c of b.list.slice(0, 100)) { const n = clean(c, 60); if (n && !next.includes(n)) next.push(n); }
+    list = next;
+    products.forEach((p) => { if (p.category && !list.includes(p.category)) p.category = ""; });
+  } else return send(res, 400, { error: "Буруу хүсэлт" });
+  writeData(CATS, list);
+  writeData(PRODUCTS, products);
+  send(res, 200, { ok: true, categories: list });
 }
 
 // Дэлгүүрт харагдах дараалал = products.json доторх дараалал. ids: шинэ дарааллаар барааны id-ууд.
@@ -588,7 +624,7 @@ async function adminSaveSettings(req, res) {
 const ADMIN_GET = { "/api/admin/orders": adminOrders, "/api/admin/products": adminProducts, "/api/admin/stock": adminStock, "/api/admin/settings": adminSettings };
 const ADMIN_POST = {
   "/api/admin/order": adminUpdate, "/api/admin/product": adminSaveProduct, "/api/admin/product/delete": adminDeleteProduct,
-  "/api/admin/products/order": adminOrderProducts,
+  "/api/admin/products/order": adminOrderProducts, "/api/admin/categories": adminSaveCategories,
   "/api/admin/upload": adminUpload, "/api/admin/stock": adminStockDoc, "/api/admin/stock/void": adminVoidDoc,
   "/api/admin/settings": adminSaveSettings,
 };
@@ -619,7 +655,7 @@ http.createServer((req, res) => {
     if (url.pathname === "/products.js") {
       const st = readSettings(), json = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
       for (const k in BANK) delete st[k];
-      const js = fs.readFileSync(path.join(PUBLIC, "products.js"), "utf8") + "\n// --- серверээс: products.json (админаас удирдана) ---\nwindow.PRODUCTS = " + json(publicProducts()) + ";\n" +
+      const js = fs.readFileSync(path.join(PUBLIC, "products.js"), "utf8") + "\n// --- серверээс: products.json (админаас удирдана) ---\nwindow.PRODUCTS = " + json(publicProducts()) + ";\nwindow.CATEGORIES = " + json(readCategories()) + ";\n" +
         "// --- серверээс: settings.json (холбоо барих, сошиал; админ → Тохиргоо) ---\n(function (s) { for (var k in s) window.SHOP[k] = s[k]; })(" + json({ ...st, facebook: st.social.facebook }) + ");\n";
       return send(res, 200, js, TYPES[".js"]);
     }
