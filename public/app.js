@@ -12,7 +12,11 @@
     return e;
   };
   var stockOf = function (p) { return typeof p.stock === "number" ? p.stock : Infinity; };
-  var maxQty = function (p) { return Math.max(0, Math.min(99, stockOf(p))); };
+  // Урамшуулал (админаас): 1 авахад freePer ширхэг үнэгүй. Үнэгүй ширхэг ч үлдэгдлээс хасагдана.
+  var freePer = function (p) { return p.freePer > 0 ? p.freePer : 0; };
+  var maxQty = function (p) { return Math.max(0, Math.min(99, Math.floor(stockOf(p) / (1 + freePer(p))))); };
+  var promoText = function (p) { return freePer(p) ? "🎁 1 авбал " + freePer(p) + " үнэгүй" : ""; };
+  var freeText = function (p, qty) { return freePer(p) ? " + " + qty * freePer(p) + " үнэгүй" : ""; };
   var pageOf = function (p) { return "p/" + encodeURIComponent(p.id); }; // <base href="/"> → /p/<id>
 
   // ---------- дэлгүүрийн мэдээлэл ----------
@@ -125,13 +129,13 @@
   // Үлдэгдлээс илүүг нэмэхгүй. Бүгд нэмэгдсэн бол true.
   function add(id, d) {
     var p = byId[id], n = (cart[id] || 0) + d, max = maxQty(p), ok = true;
-    if (n > max) { n = max; ok = false; toast(max ? "«" + p.name + "» — үлдэгдэл " + max + " ширхэг байна" : "«" + p.name + "» дууссан байна"); }
+    if (n > max) { n = max; ok = false; toast(max ? "«" + p.name + "» — " + max + " ширхэг хүртэл авах боломжтой" : "«" + p.name + "» дууссан байна"); }
     if (n <= 0) delete cart[id]; else cart[id] = n;
     save(); render();
     return ok;
   }
   function stockTag(p) {
-    var s = stockOf(p);
+    var s = maxQty(p) <= 0 ? 0 : stockOf(p);
     return s <= 0 ? el("span", "stock out", "Дууссан") : s <= LOW ? el("span", "stock low", "Цөөн үлдсэн") : null;
   }
 
@@ -170,7 +174,8 @@
     var tag = stockTag(p);
     if (tag) price.appendChild(tag);
     body.appendChild(price);
-    var out = stockOf(p) <= 0;
+    if (freePer(p)) body.appendChild(el("p", "promo", promoText(p)));
+    var out = maxQty(p) <= 0;
     var btn = el("button", "btn primary", out ? "Дууссан" : "Сагсанд нэмэх");
     btn.type = "button"; btn.disabled = out;
     btn.onclick = function () { if (add(p.id, 1)) toast("«" + p.name + "» сагсанд нэмэгдлээ"); };
@@ -204,13 +209,14 @@
     var price = $("dPrice");
     price.appendChild(el("b", null, money(p.price)));
     if (p.oldPrice > p.price) price.appendChild(el("s", null, money(p.oldPrice)));
-    var s = stockOf(p), st = $("dStock");
+    $("dPromo").textContent = promoText(p); $("dPromo").hidden = !freePer(p);
+    var s = maxQty(p) <= 0 ? 0 : stockOf(p), st = $("dStock");
     if (s === Infinity) st.hidden = true;
     else if (s <= 0) { st.textContent = "Дууссан — удахгүй орж ирнэ"; st.className = "stock-state out"; }
     else if (s <= LOW) { st.textContent = "Цөөн үлдсэн: " + s + " ширхэг"; st.className = "stock-state low"; }
     else { st.textContent = "✓ Бэлэн байгаа"; st.className = "stock-state ok"; }
     $("dAdd").disabled = $("dBuy").disabled = $("dPlus").disabled = $("dMinus").disabled = s <= 0;
-    if (s <= 0) $("dQty").textContent = "0";
+    if (s <= 0) $("dQty").textContent = "0"; else drawQty();
 
     var imgs = (p.image ? [p.image] : []).concat(p.images || []);
     setDetailImage(imgs[0], p.name);
@@ -247,13 +253,21 @@
       t.remove();
     }
   }
-  $("dMinus").onclick = function () { dQty = Math.max(1, dQty - 1); $("dQty").textContent = dQty; };
-  $("dPlus").onclick = function () { dQty = Math.min(Math.max(1, maxQty(dProduct)), dQty + 1); $("dQty").textContent = dQty; };
+  // Тоо өөрчлөгдөхөд: сонгосон тооны нийт үнэ + хэд нь үнэгүй дагалдахыг харуулна
+  function drawQty() {
+    var p = dProduct;
+    $("dQty").textContent = dQty;
+    $("dFree").textContent = freeText(p, dQty); $("dFree").hidden = !freePer(p);
+    $("dSum").textContent = dQty + " ширхэг" + freeText(p, dQty) + " = " + money(p.price * dQty);
+    $("dSum").hidden = dQty < 2 && !freePer(p);
+  }
+  $("dMinus").onclick = function () { dQty = Math.max(1, dQty - 1); drawQty(); };
+  $("dPlus").onclick = function () { dQty = Math.min(Math.max(1, maxQty(dProduct)), dQty + 1); drawQty(); };
   function addDetail() {
     var p = dProduct;
     if (!p) return false;
     var ok = add(p.id, dQty);
-    if (ok) toast("«" + p.name + "» × " + dQty + " сагсанд нэмэгдлээ");
+    if (ok) toast("«" + p.name + "» × " + dQty + freeText(p, dQty) + " сагсанд нэмэгдлээ");
     return ok || !!cart[p.id];
   }
   $("dAdd").onclick = addDetail;
@@ -278,6 +292,7 @@
       var info = el("div", "item-info");
       info.appendChild(el("b", null, p.name));
       info.appendChild(el("small", null, money(p.price) + " × " + cart[id] + " = " + money(p.price * cart[id])));
+      if (freePer(p)) info.appendChild(el("small", "promo", freeText(p, cart[id]).replace(" + ", "🎁 +")));
       row.appendChild(info);
       var q = el("div", "qty");
       var minus = el("button", null, "−"), plus = el("button", null, "+");

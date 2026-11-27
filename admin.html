@@ -908,7 +908,7 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
         btn("Устгах", function () { delProduct(p); }, "danger"),
       ]);
       var price = h("div", null, [money(p.price), p.oldPrice > p.price ? h("div", { className: "muted small" }, [h("s", { text: money(p.oldPrice) })]) : null]);
-      return lead.concat([prodCell(p, p.desc), p.category || "—", { node: price, num: true }, N(x.n), h("div", null, [p.active ? pill("good", "Идэвхтэй") : pill("mute", "Нуусан"), " ", x.n <= LOW ? stockPill(x.n) : null]),
+      return lead.concat([prodCell(p, (p.freePer > 0 ? "🎁 1 авбал " + p.freePer + " үнэгүй · " : "") + (p.desc || "")), p.category || "—", { node: price, num: true }, N(x.n), h("div", null, [p.active ? pill("good", "Идэвхтэй") : pill("mute", "Нуусан"), " ", x.n <= LOW ? stockPill(x.n) : null]),
         N(x.s.qty), N(money(x.s.revenue)), acts]);
     }));
   }
@@ -947,6 +947,7 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
       price: h("input", { type: "number", min: 0, step: 100, value: p.price }),
       oldPrice: h("input", { type: "number", min: 0, step: 100, value: p.oldPrice || "", placeholder: "Хямдралын өмнөх үнэ" }),
       category: h("input", { value: p.category || "", maxLength: 60, placeholder: "Жишээ нь: Арьс арчилгаа" }),
+      freePer: h("input", { type: "number", min: 0, max: 10, step: 1, value: p.freePer || 0, title: "0 = урамшуулалгүй. 1 = 1 авахад 1 үнэгүй, 2 авахад 2 үнэгүй" }),
       badge: h("input", { value: p.badge || "", maxLength: 30, placeholder: "Шинэ, Хямдрал, Багц…" }),
       desc: h("input", { value: p.desc || "", maxLength: 300, placeholder: "Картан дээр гарах 1 өгүүлбэр" }),
       details: h("textarea", { value: p.details || "", rows: 7, maxLength: 5000, placeholder: "Найрлага, хэрэглэх заавар, хэмжээ, үйлдвэрлэсэн улс…" }),
@@ -1003,7 +1004,7 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
     var cancel = btn("Болих", closeModal); cancel.className = "btn";
     var form = h("form", { className: "form" }, [
       fld("Барааны нэр *", I.name, "wide"), fld("Үнэ (₮) *", I.price), fld("Хуучин үнэ (₮)", I.oldPrice),
-      fld("Ангилал", I.category), fld("Тэмдэг (зураг дээр)", I.badge), fld("Тэмдгийн өнгө", bBox, "wide"), fld("Товч тайлбар", I.desc, "wide"),
+      fld("Ангилал", I.category), fld("Тэмдэг (зураг дээр)", I.badge), fld("Тэмдгийн өнгө", bBox, "wide"), fld("Урамшуулал: 1 авахад үнэгүй өгөх тоо (0 = байхгүй)", I.freePer, "wide"), fld("Товч тайлбар", I.desc, "wide"),
       fld("Дэлгэрэнгүй тайлбар", I.details, "wide"), fld("Үндсэн зураг", mainBox, "wide"), fld("Нэмэлт зургууд (12 хүртэл)", moreBox, "wide"),
       isNew ? fld("Эхний үлдэгдэл (ш)", I.initial) : null,
       h("label", { className: "f check" + (isNew ? "" : " wide") }, [I.active, "Дэлгүүрт харуулах (идэвхтэй)"]),
@@ -1012,7 +1013,7 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
     form.onsubmit = function (e) {
       e.preventDefault();
       if (busy) { err.textContent = "Зураг хуулж дуусахыг хүлээнэ үү"; return; }
-      var b = { name: I.name.value.trim(), price: Number(I.price.value), oldPrice: Number(I.oldPrice.value) || 0, category: I.category.value, badge: I.badge.value, badgeColor: bColor,
+      var b = { name: I.name.value.trim(), price: Number(I.price.value), oldPrice: Number(I.oldPrice.value) || 0, category: I.category.value, badge: I.badge.value, badgeColor: bColor, freePer: Math.max(0, Math.floor(Number(I.freePer.value) || 0)),
         desc: I.desc.value, details: I.details.value, image: image, images: images, active: I.active.checked };
       if (!b.name) { err.textContent = "Барааны нэр оруулна уу"; I.name.focus(); return; }
       if (!(b.price > 0)) { err.textContent = "Үнэ оруулна уу"; I.price.focus(); return; }
@@ -1059,7 +1060,7 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
         h("div", null, [h("b", { text: "#" + o.orderNo }), h("div", { className: "muted", text: stamp(o.time) })]),
         h("div", null, [h("div", { text: o.name }), h("a", { href: "tel:" + o.phone, text: o.phone })]),
         h("div", null, [h("div", { text: o.address }), o.note ? h("div", { className: "muted", text: "✎ " + o.note }) : null]),
-        h("div", null, o.items.map(function (i) { return h("div", { text: i.name + " × " + i.qty }); })),
+        h("div", null, o.items.map(function (i) { return h("div", { text: i.name + " × " + i.qty + (i.free ? " + " + i.free + " үнэгүй" : "") }); })),
         N(money(o.total)),
         h("div", null, [paySel, payNote ? h("div", { className: "muted", text: payNote }) : null]),
         fulSelect(o),
@@ -1104,7 +1105,7 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
         h("div", null, [h("b", { text: "#" + o.orderNo }), h("div", { className: "muted", text: stamp(o.time) })]),
         h("div", null, [h("div", { text: o.name }), h("a", { href: "tel:" + o.phone, text: o.phone })]),
         h("div", null, [h("div", { text: o.address }), o.note ? h("div", { className: "muted", text: "✎ " + o.note }) : null]),
-        h("div", null, o.items.map(function (i) { return h("div", { text: i.name + " × " + i.qty }); })),
+        h("div", null, o.items.map(function (i) { return h("div", { text: i.name + " × " + i.qty + (i.free ? " + " + i.free + " үнэгүй" : "") }); })),
         { node: h("div", null, [money(o.total), o.status !== "paid" ? h("div", null, [payPill(o)]) : null]), num: true },
         h("div", null, [fulPill(o),
           o.shippedAt ? h("div", { className: "muted small", text: "Гарсан: " + stamp(o.shippedAt) }) : null,

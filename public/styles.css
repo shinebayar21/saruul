@@ -173,6 +173,10 @@ input:focus, textarea:focus { outline: 2px solid var(--brand); border-color: tra
 .stock-state { margin: 4px 0 0; font-weight: 600; font-size: .92rem; }
 .stock-state.ok { color: #1b7f3b; } .stock-state.low { color: #9a5b00; } .stock-state.out { color: #b3261e; }
 .details { white-space: pre-line; color: var(--muted); margin: 14px 0 18px; }
+.promo { color: #b3261e; font-weight: 700; font-size: .9rem; margin: 2px 0 6px; }
+small.promo { display: block; margin: 0; font-size: .82rem; }
+.pd-buy b.promo { margin: 0; white-space: nowrap; }
+.pd-sum { margin: 10px 0 8px; font-weight: 600; }
 .pd-buy { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .pd-buy .btn { flex: 1; min-width: 150px; }
 .qty.big button { width: 40px; height: 44px; }

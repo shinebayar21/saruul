@@ -63,11 +63,12 @@ function productFields(b) {
   if ("badge" in b) f.badge = clean(b.badge, 30);
   if ("badgeColor" in b) f.badgeColor = /^#[0-9a-f]{6}$/i.test(b.badgeColor) ? b.badgeColor.toLowerCase() : ""; // хоосон = анхдагч өнгө
   if ("category" in b) f.category = clean(b.category, 60);
+  if ("freePer" in b) f.freePer = Math.max(0, Math.min(10, Math.floor(Number(b.freePer) || 0))); // урамшуулал: 1 авахад хэд үнэгүй (0 = байхгүй)
   if (typeof b.active === "boolean") f.active = b.active;
   return f;
 }
 
-const BLANK = { name: "", desc: "", price: 0, oldPrice: 0, image: "", images: [], details: "", badge: "", badgeColor: "", category: "" };
+const BLANK = { name: "", desc: "", price: 0, oldPrice: 0, image: "", images: [], details: "", badge: "", badgeColor: "", category: "", freePer: 0 };
 
 // Анх асаахад products.json байхгүй бол public/products.js доторх жагсаалтаас үүсгэнэ
 function seedProducts() {
@@ -109,7 +110,7 @@ function syncStock(o) {
   const hold = o.status === "paid" && o.fulfil !== "cancelled";
   if (hold === !!o.stockDeducted) return;
   const docs = readStock();
-  addDoc(docs, { type: hold ? "sale" : "return", orderNo: o.orderNo, note: "Захиалга #" + o.orderNo, items: o.items.map((i) => ({ id: i.id, name: i.name, qty: i.qty })) });
+  addDoc(docs, { type: hold ? "sale" : "return", orderNo: o.orderNo, note: "Захиалга #" + o.orderNo, items: o.items.map((i) => ({ id: i.id, name: i.name, qty: i.qty + (i.free || 0) })) });
   writeData(STOCK, docs);
   o.stockDeducted = hold;
   console.log(`Үлдэгдэл: захиалга #${o.orderNo} ${hold ? "хасагдлаа" : "буцаагдлаа"}`);
@@ -194,9 +195,12 @@ async function handleOrder(req, res) {
     const p = products.find((x) => x.id === it.id && x.active);
     const qty = Math.floor(Number(it.qty));
     if (!p || !(qty >= 1 && qty <= 99)) continue;
-    items.push({ id: p.id, name: p.name, price: p.price, qty });
+    // Урамшуулал: үнэгүй ширхэг үнэд орохгүй, үлдэгдлээс хасагдана
+    const free = qty * (p.freePer > 0 ? p.freePer : 0), item = { id: p.id, name: p.name, price: p.price, qty };
+    if (free) item.free = free;
+    items.push(item);
     sub += p.price * qty;
-    want[p.id] = (want[p.id] || 0) + qty;
+    want[p.id] = (want[p.id] || 0) + qty + free;
   }
   if (!items.length) return send(res, 400, { error: "Сагс хоосон байна" });
   const have = stockLevels();
