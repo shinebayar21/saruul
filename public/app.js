@@ -383,7 +383,14 @@
     links.textContent = "";
     (j.payment.links || []).forEach(function (l) {
       if (!/^[a-z][a-z0-9+.-]*:/i.test(l.url) || /^javascript:/i.test(l.url)) return;
-      var a = el("a", null, l.name); a.href = l.url; links.appendChild(a);
+      var a = el("a"); a.href = l.url;
+      if (/^https:\/\//.test(l.logo || "")) { // банкны аппын тэмдэг; ачаалагдахгүй бол зөвхөн нэр нь үлдэнэ
+        var im = el("img"); im.src = l.logo; im.alt = ""; im.loading = "lazy"; im.referrerPolicy = "no-referrer";
+        im.onerror = function () { im.remove(); };
+        a.appendChild(im);
+      }
+      a.appendChild(el("span", null, l.name));
+      links.appendChild(a);
     });
     showStage("pay");
     clearInterval(pollTimer);

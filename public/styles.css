@@ -143,8 +143,10 @@ input:focus, textarea:focus { outline: 2px solid var(--brand); border-color: tra
 .qr { width: 240px; height: 240px; max-width: 100%; border: 1px solid var(--line); border-radius: 14px; padding: 8px; background: var(--card); }
 .demo-note { background: #fff4d6; color: #7a5200; border: 1px solid #f0d58a; border-radius: 10px; padding: 8px 10px; font-size: .88rem; font-weight: 600; margin: 0 0 12px; }
 .pay-hint { color: var(--muted); font-size: .92rem; margin: 10px 0; }
-.pay-links { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-.pay-links a { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: .9rem; font-weight: 600; }
+.pay-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.pay-links a { display: flex; flex-direction: column; align-items: center; gap: 5px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 4px; font-size: .74rem; font-weight: 600; line-height: 1.2; text-align: center; background: var(--card); }
+.pay-links img { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; }
+.pay-links span { overflow-wrap: anywhere; }
 .bank { border: 1px solid var(--line); border-radius: 14px; background: var(--card); text-align: left; padding: 4px 14px; }
 .bank-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .bank-row:last-child { border-bottom: 0; }

@@ -66,7 +66,7 @@ const wire = {
     const c = await wireCall("POST", `/v1/payment_intents/${encodeURIComponent(pi.id)}/confirm`, {});
     const next = c.next_action || {};
     if (next.type === "qr" && next.qr && next.qr.text) {
-      const links = (next.qr.deeplinks || []).filter((d) => d && d.link).map((d) => ({ name: d.name || "Банкны апп", url: d.link }));
+      const links = (next.qr.deeplinks || []).filter((d) => d && d.link).map((d) => ({ name: d.description || d.name || "Банкны апп", url: d.link, logo: /^https:\/\/[^\s"'<>]+$/.test(d.logo || "") ? d.logo : "" }));
       return { invoiceId: pi.id, qrImage: await qrImage(next.qr.text), links };
     }
     throw new Error("Wire QR буцаасангүй (next_action: " + (next.type || "байхгүй") + ", status: " + c.status + ")");
