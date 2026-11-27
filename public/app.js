@@ -136,6 +136,13 @@
   }
 
   // ---------- бараа ----------
+  // Тэмдгийн өнгө (админаас сонгоно); цайвар дэвсгэр дээр бичвэр бараан болно
+  function badgeColor(e, p) {
+    var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(p.badgeColor || "");
+    if (!m) return;
+    var lum = (parseInt(m[1], 16) * 299 + parseInt(m[2], 16) * 587 + parseInt(m[3], 16) * 114) / 1000;
+    e.style.background = p.badgeColor; e.style.color = lum > 160 ? "#2b1420" : "#fff";
+  }
   function card(p) {
     var c = el("article", "card");
     var pic = el("a", "pic", p.image ? "" : p.name);
@@ -146,7 +153,7 @@
       img.onerror = function () { img.remove(); pic.textContent = p.name; };
       pic.appendChild(img);
     }
-    if (p.badge) pic.appendChild(el("span", "badge", p.badge));
+    if (p.badge) { var bd = el("span", "badge", p.badge); badgeColor(bd, p); pic.appendChild(bd); }
     c.appendChild(pic);
 
     var body = el("div", "card-body");
@@ -192,7 +199,7 @@
     $("products").hidden = !list.length;
     document.title = p.name + " — " + SHOP.name;
     $("dName").textContent = p.name;
-    $("dBadge").textContent = p.badge || ""; $("dBadge").hidden = !p.badge;
+    $("dBadge").textContent = p.badge || ""; $("dBadge").hidden = !p.badge; badgeColor($("dBadge"), p);
     $("dDetails").textContent = p.details || p.desc || "";
     var price = $("dPrice");
     price.appendChild(el("b", null, money(p.price)));
@@ -309,7 +316,24 @@
     pending = { orderNo: j.orderNo, token: j.token, total: j.total, phone: phone };
     $("payNo").textContent = "#" + j.orderNo;
     $("payTotal").textContent = money(j.total);
-    $("payQr").src = j.payment.qrImage;
+    // QR үүсээгүй бол сервер дансны мэдээлэл илгээнэ (админ → Тохиргоо)
+    var bank = j.payment.bank, rows = $("bankRows");
+    $("payQrBox").hidden = !!bank; $("payBank").hidden = !bank;
+    $("payWaitText").textContent = bank ? "Төлбөр баталгаажихыг хүлээж байна…" : "Төлбөр хүлээж байна…";
+    rows.textContent = "";
+    if (bank) [["Банк", bank.name], ["Дансны дугаар", bank.account, 1], ["IBAN", bank.iban, 1], ["Данс эзэмшигч", bank.holder], ["Шилжүүлэх дүн", money(j.total), String(j.total)], ["Гүйлгээний утга", bank.ref, 1]].forEach(function (r) {
+      if (!r[1]) return;
+      var row = el("div", "bank-row"), t = el("div");
+      t.appendChild(el("small", null, r[0])); t.appendChild(el("b", null, r[1]));
+      row.appendChild(t);
+      if (r[2]) {
+        var c = el("button", null, "Хуулах"); c.type = "button";
+        c.onclick = function () { copy(r[2] === 1 ? r[1] : r[2], r[0] + " хуулагдлаа"); };
+        row.appendChild(c);
+      }
+      rows.appendChild(row);
+    });
+    else $("payQr").src = j.payment.qrImage;
     $("payDemoNote").hidden = !j.payment.demo;
     $("payDemoBtn").hidden = !j.payment.demoPay;
     $("payWaiting").hidden = false; $("payExpired").hidden = true;
@@ -321,7 +345,7 @@
     });
     showStage("pay");
     clearInterval(pollTimer);
-    pollTimer = setInterval(checkPaid, 3000);
+    pollTimer = setInterval(checkPaid, bank ? 10000 : 3000);
   }
   function checkPaid() {
     if (!pending) return;
@@ -387,7 +411,7 @@
     btn.disabled = true; btn.textContent = "Илгээж байна…";
 
     fetch("/api/order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
-      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "Алдаа гарлаа"); return j; }); })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.ok) throw new Error(j.error || ""); return j; }); }) // JSON биш хариу (прокси алдаа) → ерөнхий мессеж
       .then(function (j) {
         cart = {}; save(); f.reset();
         startPayment(j, data.phone);

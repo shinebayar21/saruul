@@ -138,6 +138,13 @@ input:focus, textarea:focus { outline: 2px solid var(--brand); border-color: tra
 .pay-hint { color: var(--muted); font-size: .92rem; margin: 10px 0; }
 .pay-links { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .pay-links a { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: .9rem; font-weight: 600; }
+.bank { border: 1px solid var(--line); border-radius: 14px; background: var(--card); text-align: left; padding: 4px 14px; }
+.bank-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.bank-row:last-child { border-bottom: 0; }
+.bank-row div { flex: 1; min-width: 0; }
+.bank-row small { display: block; color: var(--muted); font-size: .8rem; }
+.bank-row b { display: block; font-size: 1.02rem; overflow-wrap: anywhere; }
+.bank-row button { flex: none; border: 1px solid var(--line); background: none; border-radius: 8px; padding: 6px 10px; font: inherit; font-size: .82rem; font-weight: 600; color: inherit; cursor: pointer; }
 .waiting { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--muted); margin: 14px 0 4px; }
 .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--brand); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

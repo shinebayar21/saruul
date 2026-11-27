@@ -61,12 +61,13 @@ function productFields(b) {
   if ("images" in b) f.images = (Array.isArray(b.images) ? b.images : []).map(imgPath).filter(Boolean).slice(0, 12);
   if ("details" in b) f.details = clean(b.details, 5000);
   if ("badge" in b) f.badge = clean(b.badge, 30);
+  if ("badgeColor" in b) f.badgeColor = /^#[0-9a-f]{6}$/i.test(b.badgeColor) ? b.badgeColor.toLowerCase() : ""; // хоосон = анхдагч өнгө
   if ("category" in b) f.category = clean(b.category, 60);
   if (typeof b.active === "boolean") f.active = b.active;
   return f;
 }
 
-const BLANK = { name: "", desc: "", price: 0, oldPrice: 0, image: "", images: [], details: "", badge: "", category: "" };
+const BLANK = { name: "", desc: "", price: 0, oldPrice: 0, image: "", images: [], details: "", badge: "", badgeColor: "", category: "" };
 
 // Анх асаахад products.json байхгүй бол public/products.js доторх жагсаалтаас үүсгэнэ
 function seedProducts() {
@@ -215,17 +216,24 @@ async function handleOrder(req, res) {
     name, phone, address, note, items, sub, delivery, total: sub + delivery,
   };
 
-  let invoice;
+  // QR нэхэмжлэх үүсэхгүй бол (жишээ нь QR данс хараахан холбогдоогүй) дансаар шилжүүлэх мэдээлэл харуулна.
+  // Дансны мэдээлэл: админ → Тохиргоо. Ийм захиалгыг админ орлогоо шалгаад гараар «Төлөгдсөн» болгоно.
+  let invoice = null, bank = null;
   try { invoice = await pay.createInvoice(order); }
-  catch (e) { console.error("Нэхэмжлэх үүсгэхэд алдаа:", e.message); return send(res, 502, { error: "Төлбөрийн нэхэмжлэх үүсгэж чадсангүй" }); }
-  order.payment = { provider: pay.name, invoiceId: invoice.invoiceId };
+  catch (e) {
+    console.error("Нэхэмжлэх үүсгэхэд алдаа:", e.message);
+    const st = readSettings();
+    if (!st.bankName || !st.bankAccount) return send(res, 503, { error: "Төлбөрийн нэхэмжлэх үүсгэж чадсангүй." }); // 502 бол Cloudflare өөрийн HTML хуудсаар сольдог
+    bank = { name: st.bankName, account: st.bankAccount, holder: st.bankHolder, iban: st.bankIban, ref: order.orderNo + " " + phone };
+  }
+  order.payment = bank ? { provider: "bank" } : { provider: pay.name, invoiceId: invoice.invoiceId };
   orders = readOrders(); // хүлээх зуур нэмэгдсэн захиалгыг дарж бичихгүй
   orders.push(order);
   writeOrders(orders);
-  console.log(`Шинэ захиалга #${order.orderNo}: ${name} ${phone} — ${order.total}₮ (төлбөр хүлээж байна)`);
+  console.log(`Шинэ захиалга #${order.orderNo}: ${name} ${phone} — ${order.total}₮ (${bank ? "дансаар шилжүүлнэ" : "төлбөр хүлээж байна"})`);
   send(res, 200, {
     ok: true, orderNo: order.orderNo, token: order.token, total: order.total,
-    payment: { qrImage: invoice.qrImage, links: invoice.links || [], demo: pay.demo, demoPay: DEMO_PAY },
+    payment: bank ? { bank } : { qrImage: invoice.qrImage, links: invoice.links || [], demo: pay.demo, demoPay: DEMO_PAY },
   });
 }
 
@@ -234,7 +242,7 @@ async function handleStatus(url, res) {
   const match = findByToken(url.searchParams.get("no"), url.searchParams.get("token"));
   let o = readOrders().find(match);
   if (!o) return send(res, 404, { error: "Захиалга олдсонгүй" });
-  if (o.status !== "paid") {
+  if (o.status !== "paid" && !(o.payment && o.payment.provider === "bank")) { // дансаар: админ гараар тэмдэглэнэ
     let paid = false;
     try { paid = await pay.checkInvoice(o); } catch (e) { console.error("Төлбөр шалгахад алдаа:", e.message); }
     if (paid === "expired") return send(res, 200, { status: "expired" });
@@ -381,6 +389,19 @@ async function adminSaveProduct(req, res) {
   send(res, 200, { ok: true, product: p });
 }
 
+// Дэлгүүрт харагдах дараалал = products.json доторх дараалал. ids: шинэ дарааллаар барааны id-ууд.
+async function adminOrderProducts(req, res) {
+  const b = await readJson(req, 60000);
+  if (!b || !Array.isArray(b.ids)) return send(res, 400, { error: "Буруу хүсэлт" });
+  const products = readProducts(), pos = new Map();
+  b.ids.forEach((id, i) => { if (typeof id === "string" && !pos.has(id)) pos.set(id, i); });
+  // Жагсаалтад ороогүй (дөнгөж нэмэгдсэн) бараа одоогийн дарааллаараа төгсгөлд үлдэнэ
+  const rank = (p, i) => (pos.has(p.id) ? pos.get(p.id) : b.ids.length + i);
+  const sorted = products.map((p, i) => [rank(p, i), p]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+  writeData(PRODUCTS, sorted);
+  send(res, 200, { ok: true });
+}
+
 // Захиалга/баримтад орсон барааг устгахгүй, нууна
 async function adminDeleteProduct(req, res) {
   const b = await readJson(req);
@@ -474,6 +495,8 @@ async function adminVoidDoc(req, res) {
 // ---------- тохиргоо: холбоо барих, сошиал хаяг (settings.json, админаас удирдана) ----------
 // Хоосон талбар дэлгүүрт харагдахгүй. Файл байхгүй бол public/products.js-ийн SHOP-оос анхдагч авна.
 const CONTACT = { phone: "Утас", phone2: "Нэмэлт утас", email: "И-мэйл", address: "Хаяг", hours: "Ажлын цаг", messenger: "Messenger" };
+// Дансаар шилжүүлэх мэдээлэл: QR нэхэмжлэх үүсэхгүй үед захиалагчид харагдана (нийтийн products.js-д орохгүй). Утга: дээд урт.
+const BANK = { bankName: 60, bankAccount: 40, bankHolder: 80, bankIban: 40 };
 const SOCIAL = { facebook: "Facebook", instagram: "Instagram", telegram: "Telegram", discord: "Discord", whatsapp: "WhatsApp", wechat: "WeChat" };
 // "@нэр" эсвэл зөвхөн нэр бичвэл урд нь нэмэх хаяг
 const HANDLE = { facebook: "https://facebook.com/", instagram: "https://instagram.com/", telegram: "https://t.me/", discord: "https://discord.gg/", messenger: "https://m.me/" };
@@ -519,9 +542,10 @@ function readSettings() {
   const shop = loadShopFile().SHOP || {}, saved = readData(SETTINGS, null);
   const def = { phone: quiet(() => phoneVal(shop.phone, "phone")), phone2: "", email: "", address: "", hours: "", messenger: quiet(() => linkVal(shop.messenger, "messenger")), social: {} };
   for (const k in SOCIAL) def.social[k] = k === "facebook" ? quiet(() => linkVal(shop.facebook, "facebook")) : "";
+  for (const k in BANK) def[k] = "";
   if (!saved) return def;
   const s = {}, ss = saved.social || {};
-  for (const k in CONTACT) s[k] = typeof saved[k] === "string" ? saved[k] : def[k];
+  for (const k in { ...CONTACT, ...BANK }) s[k] = typeof saved[k] === "string" ? saved[k] : def[k];
   s.social = {};
   for (const k in SOCIAL) s.social[k] = typeof ss[k] === "string" ? ss[k] : def.social[k];
   return s;
@@ -536,6 +560,7 @@ function settingsFields(b, cur) {
   if ("hours" in b) s.hours = clean(b.hours, 200);
   if ("messenger" in b) s.messenger = linkVal(b.messenger, "messenger");
   for (const k in SOCIAL) if (k in bs) s.social[k] = linkVal(bs[k], k);
+  for (const k in BANK) if (k in b) s[k] = clean(b[k], BANK[k]).replace(/\s+/g, " ");
   return s;
 }
 
@@ -554,6 +579,7 @@ async function adminSaveSettings(req, res) {
 const ADMIN_GET = { "/api/admin/orders": adminOrders, "/api/admin/products": adminProducts, "/api/admin/stock": adminStock, "/api/admin/settings": adminSettings };
 const ADMIN_POST = {
   "/api/admin/order": adminUpdate, "/api/admin/product": adminSaveProduct, "/api/admin/product/delete": adminDeleteProduct,
+  "/api/admin/products/order": adminOrderProducts,
   "/api/admin/upload": adminUpload, "/api/admin/stock": adminStockDoc, "/api/admin/stock/void": adminVoidDoc,
   "/api/admin/settings": adminSaveSettings,
 };
@@ -583,6 +609,7 @@ http.createServer((req, res) => {
     if (res.adminPage) return send(res, 200, fs.readFileSync(path.join(__dirname, "admin.html")), TYPES[".html"]);
     if (url.pathname === "/products.js") {
       const st = readSettings(), json = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
+      for (const k in BANK) delete st[k];
       const js = fs.readFileSync(path.join(PUBLIC, "products.js"), "utf8") + "\n// --- серверээс: products.json (админаас удирдана) ---\nwindow.PRODUCTS = " + json(publicProducts()) + ";\n" +
         "// --- серверээс: settings.json (холбоо барих, сошиал; админ → Тохиргоо) ---\n(function (s) { for (var k in s) window.SHOP[k] = s[k]; })(" + json({ ...st, facebook: st.social.facebook }) + ");\n";
       return send(res, 200, js, TYPES[".js"]);

@@ -122,10 +122,17 @@
         <h4>Төлбөр төлөх</h4>
         <p class="pay-sum">Захиалга <b id="payNo"></b> · <b id="payTotal"></b></p>
         <p class="demo-note" id="payDemoNote" hidden>⚠ ТУРШИЛТЫН QR — бодит төлбөр хийгдэхгүй</p>
-        <img class="qr" id="payQr" alt="Төлбөрийн QR код">
-        <p class="pay-hint">Банкны аппаараа QR кодыг уншуулж төлнө үү.</p>
-        <div class="pay-links" id="payLinks"></div>
-        <p class="waiting" id="payWaiting"><span class="spin"></span> Төлбөр хүлээж байна…</p>
+        <div id="payQrBox">
+          <img class="qr" id="payQr" alt="Төлбөрийн QR код">
+          <p class="pay-hint">Банкны аппаараа QR кодыг уншуулж төлнө үү.</p>
+          <div class="pay-links" id="payLinks"></div>
+        </div>
+        <div id="payBank" hidden>
+          <p class="pay-hint">Доорх данс руу шилжүүлнэ үү.</p>
+          <div class="bank" id="bankRows"></div>
+          <p class="pay-hint">Гүйлгээний утгыг заавал бичээрэй. Шилжүүлсний дараа бид төлбөрийг шалгаж баталгаажуулаад тантай холбогдоно.</p>
+        </div>
+        <p class="waiting" id="payWaiting"><span class="spin"></span> <span id="payWaitText">Төлбөр хүлээж байна…</span></p>
         <p class="err" id="payExpired" hidden>QR кодын хугацаа дууслаа. Сагсаа дахин бүрдүүлж захиална уу.</p>
         <button class="btn ghost full" id="payDemoBtn" type="button" hidden>Туршилт: төлсөн болгох</button>
       </div>
