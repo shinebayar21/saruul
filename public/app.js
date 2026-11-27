@@ -186,7 +186,9 @@
     c.appendChild(body);
     return c;
   }
-  var list = PAGE_ID ? PRODUCTS.filter(function (p) { return p.id !== PAGE_ID; }).slice(0, 4) : PRODUCTS;
+  // Барааны хуудсанд бусад БҮХ бараа нэг мөрөнд, хажуу тийш гүйлгэж үзнэ
+  var list = PAGE_ID ? PRODUCTS.filter(function (p) { return p.id !== PAGE_ID; }) : PRODUCTS;
+  if (PAGE_ID) $("grid").classList.add("row");
   list.forEach(function (p) { $("grid").appendChild(card(p)); });
 
   // ---------- барааны хуудас /p/<id> ----------

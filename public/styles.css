@@ -70,6 +70,9 @@ h2 { font-size: 1.6rem; margin-top: 56px; margin-bottom: 20px; }
 
 /* products */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+.grid.row { display: flex; overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; padding: 4px 2px 14px; margin: 0 -2px; scrollbar-width: thin; }
+.grid.row .card { flex: 0 0 230px; scroll-snap-align: start; }
+@media (max-width: 600px) { .grid.row .card { flex-basis: 68vw; } }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; transition: .15s; }
 .card:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
 .pic { position: relative; aspect-ratio: 1; background: linear-gradient(135deg, #f8dbe0, #fdf1ea); display: grid; place-items: center; color: var(--brand); font-family: var(--serif); font-weight: 600; font-size: 1.1rem; text-align: center; padding: 16px; }
