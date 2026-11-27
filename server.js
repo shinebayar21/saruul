@@ -64,11 +64,12 @@ function productFields(b) {
   if ("badgeColor" in b) f.badgeColor = /^#[0-9a-f]{6}$/i.test(b.badgeColor) ? b.badgeColor.toLowerCase() : ""; // хоосон = анхдагч өнгө
   if ("category" in b) f.category = clean(b.category, 60);
   if ("freePer" in b) f.freePer = Math.max(0, Math.min(10, Math.floor(Number(b.freePer) || 0))); // урамшуулал: 1 авахад хэд үнэгүй (0 = байхгүй)
+  if ("shipIn" in b) f.shipIn = amount(b.shipIn); // нэг ширхэгийн үнэд шингэсэн хүргэлтийн мөнгө (0 = байхгүй)
   if (typeof b.active === "boolean") f.active = b.active;
   return f;
 }
 
-const BLANK = { name: "", desc: "", price: 0, oldPrice: 0, image: "", images: [], details: "", badge: "", badgeColor: "", category: "", freePer: 0 };
+const BLANK = { name: "", desc: "", price: 0, oldPrice: 0, image: "", images: [], details: "", badge: "", badgeColor: "", category: "", freePer: 0, shipIn: 0 };
 
 // Анх асаахад products.json байхгүй бол public/products.js доторх жагсаалтаас үүсгэнэ
 function seedProducts() {
@@ -198,8 +199,11 @@ async function handleOrder(req, res) {
     // Урамшуулал: үнэгүй ширхэг үнэд орохгүй, үлдэгдлээс хасагдана
     const free = qty * (p.freePer > 0 ? p.freePer : 0), item = { id: p.id, name: p.name, price: p.price, qty };
     if (free) item.free = free;
+    // Үнэд хүргэлт шингэсэн бараа: ижил бараанаас олныг авахад 2 дахь ширхгээс эхлэн хүргэлтийн мөнгийг хасна (өөр бараанд хамаарахгүй)
+    const off = (p.shipIn > 0 && p.shipIn < p.price ? p.shipIn : 0) * (qty - 1);
+    if (off) item.off = off;
     items.push(item);
-    sub += p.price * qty;
+    sub += p.price * qty - off;
     want[p.id] = (want[p.id] || 0) + qty + free;
   }
   if (!items.length) return send(res, 400, { error: "Сагс хоосон байна" });
@@ -368,6 +372,7 @@ async function adminSaveProduct(req, res) {
   const f = productFields(b);
   if ("name" in f && !f.name) return send(res, 400, { error: "Барааны нэр оруулна уу" });
   if ("price" in f && !(f.price > 0)) return send(res, 400, { error: "Үнэ оруулна уу" });
+  if (f.shipIn > 0 && "price" in f && f.shipIn >= f.price) return send(res, 400, { error: "Хүргэлтийн мөнгө барааны үнээс бага байх ёстой" });
   const products = readProducts();
   let p;
   if (b.id) {

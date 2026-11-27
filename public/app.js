@@ -15,6 +15,9 @@
   // Урамшуулал (админаас): 1 авахад freePer ширхэг үнэгүй. Үнэгүй ширхэг ч үлдэгдлээс хасагдана.
   var freePer = function (p) { return p.freePer > 0 ? p.freePer : 0; };
   var maxQty = function (p) { return Math.max(0, Math.min(99, Math.floor(stockOf(p) / (1 + freePer(p))))); };
+  // Үнэд хүргэлт шингэсэн бараа (админаас): ижил бараанаас 2 дахь ширхгээс эхлэн хүргэлтийн мөнгө хасагдана
+  var shipOff = function (p, qty) { return p.shipIn > 0 && p.shipIn < p.price ? p.shipIn * Math.max(0, qty - 1) : 0; };
+  var lineTotal = function (p, qty) { return p.price * qty - shipOff(p, qty); };
   var promoText = function (p) { return freePer(p) ? "🎁 1 авбал " + freePer(p) + " үнэгүй" : ""; };
   var freeText = function (p, qty) { return freePer(p) ? " + " + qty * freePer(p) + " үнэгүй" : ""; };
   var pageOf = function (p) { return "p/" + encodeURIComponent(p.id); }; // <base href="/"> → /p/<id>
@@ -258,8 +261,11 @@
     var p = dProduct;
     $("dQty").textContent = dQty;
     $("dFree").textContent = freeText(p, dQty); $("dFree").hidden = !freePer(p);
-    $("dSum").textContent = dQty + " ширхэг" + freeText(p, dQty) + " = " + money(p.price * dQty);
+    $("dSum").textContent = dQty + " ширхэг" + freeText(p, dQty) + " = " + money(lineTotal(p, dQty));
     $("dSum").hidden = dQty < 2 && !freePer(p);
+    var off = shipOff(p, dQty);
+    $("dOff").textContent = "✓ Хүргэлтийн " + money(off) + " хасагдлаа (" + money(p.price) + " × " + dQty + " − " + money(off) + ")";
+    $("dOff").hidden = !off;
   }
   $("dMinus").onclick = function () { dQty = Math.max(1, dQty - 1); drawQty(); };
   $("dPlus").onclick = function () { dQty = Math.min(Math.max(1, maxQty(dProduct)), dQty + 1); drawQty(); };
@@ -276,11 +282,11 @@
 
   function calc() {
     var sub = 0, count = 0;
-    var free = 0;
-    Object.keys(cart).forEach(function (id) { sub += byId[id].price * cart[id]; count += cart[id]; free += cart[id] * freePer(byId[id]); });
+    var free = 0, off = 0;
+    Object.keys(cart).forEach(function (id) { sub += lineTotal(byId[id], cart[id]); off += shipOff(byId[id], cart[id]); count += cart[id]; free += cart[id] * freePer(byId[id]); });
     var free = SHOP.freeDeliveryFrom > 0 && sub >= SHOP.freeDeliveryFrom;
     var delivery = count === 0 || free ? 0 : SHOP.deliveryFee;
-    return { sub: sub, count: count, free: free, delivery: delivery, total: sub + delivery };
+    return { sub: sub, count: count, free: free, off: off, delivery: delivery, total: sub + delivery };
   }
   function render() {
     var c = calc();
@@ -292,7 +298,8 @@
       var p = byId[id], row = el("div", "item");
       var info = el("div", "item-info");
       info.appendChild(el("b", null, p.name));
-      info.appendChild(el("small", null, money(p.price) + " × " + cart[id] + " = " + money(p.price * cart[id])));
+      var lo = shipOff(p, cart[id]);
+      info.appendChild(el("small", null, money(p.price) + " × " + cart[id] + (lo ? " − " + money(lo) + " хүргэлт" : "") + " = " + money(lineTotal(p, cart[id]))));
       if (freePer(p)) { // урамшуулал: хэдийг авч, хэд нь үнэгүй дагалдаж байгааг тод харуулна
         var f = cart[id] * freePer(p);
         info.appendChild(el("span", "gift", "🎁 " + cart[id] + " авсан тул " + f + " ширхэг ҮНЭГҮЙ · нийт " + (cart[id] + f) + " ширхэг очно"));
@@ -312,7 +319,7 @@
     var t = $("totals");
     t.textContent = "";
     if (c.count) {
-      [["Барааны дүн", money(c.sub), ""]].concat(c.free ? [["🎁 Үнэгүй дагалдах бараа", c.free + " ширхэг · 0₮", "gift-row"]] : [], [["Хүргэлт", c.delivery ? money(c.delivery) : "Үнэгүй", ""], ["Нийт", money(c.total), "sum"]])
+      [["Барааны дүн", money(c.sub + c.off), ""]].concat(c.off ? [["Олноор авсны хүргэлтийн хөнгөлөлт", "−" + money(c.off), "gift-row"]] : [], c.free ? [["🎁 Үнэгүй дагалдах бараа", c.free + " ширхэг · 0₮", "gift-row"]] : [], [["Хүргэлт", c.delivery ? money(c.delivery) : "Үнэгүй", ""], ["Нийт", money(c.total), "sum"]])
         .forEach(function (r) {
           var d = el("div", r[2]);
           d.appendChild(el("span", null, r[0]));

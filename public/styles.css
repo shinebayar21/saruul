@@ -178,6 +178,7 @@ input:focus, textarea:focus { outline: 2px solid var(--brand); border-color: tra
 .promo { color: #b3261e; font-weight: 700; font-size: .9rem; margin: 2px 0 6px; }
 small.promo { display: block; margin: 0; font-size: .82rem; }
 .pd-buy b.promo { margin: 0; white-space: nowrap; }
+.pd-off { margin: -4px 0 8px; color: #1b7f3b; font-weight: 600; font-size: .9rem; }
 .pd-sum { margin: 10px 0 8px; font-weight: 600; }
 .pd-buy { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .pd-buy .btn { flex: 1; min-width: 150px; }
