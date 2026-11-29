@@ -1103,6 +1103,14 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
     patch.orderNo = o.orderNo;
     api("/api/admin/order", patch).then(load).catch(function (e) { load().catch(function () {}); setSub("⚠ " + (e.message === "403" ? "Нэвтрэх эрх дууссан" : "Хадгалж чадсангүй")); });
   }
+  function deleteOrder(o) {
+    var paid = o.status === "paid";
+    if (!confirm("#" + o.orderNo + " захиалгыг устгах уу?\n" + o.name + " · " + o.phone + " · " + money(o.total) +
+      (paid ? "\n\n⚠ Энэ захиалга ТӨЛӨГДСӨН. Устгавал борлуулалтын тайлангаас хасагдаж, барааны үлдэгдэл буцаж нэмэгдэнэ." : ""))) return;
+    api("/api/admin/order/delete", { orderNo: o.orderNo }).then(function () {
+      return load().then(function () { setSub("✓ #" + o.orderNo + " захиалга устгагдлаа"); });
+    }).catch(function (e) { load().catch(function () {}); showErr(e); });
+  }
   function fulSelect(o) {
     var sel = h("select", { title: "Захиалгын явц" }, Object.keys(FUL).map(function (k) { return h("option", { value: k, text: FUL[k][0] }); }));
     sel.value = o.fulfil;
@@ -1154,7 +1162,7 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
         h("div", null, o.items.map(function (i) { return h("div", { text: i.name + " × " + i.qty + (i.free ? " + " + i.free + " үнэгүй" : "") + (i.off ? " · хөнгөлөлт −" + money(i.off) : "") }); })),
         N(money(o.total)),
         h("div", null, [paySel, payNote ? h("div", { className: "muted", text: payNote }) : null]),
-        fulSelect(o),
+        h("div", { className: "acts" }, [fulSelect(o), btn("Устгах", function () { deleteOrder(o); }, "danger")]),
       ];
     });
     if (!rows.length) return empty($("ordersTable"), "Захиалга алга");

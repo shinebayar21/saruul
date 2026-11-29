@@ -16,6 +16,7 @@ const ADMIN_KEY = process.env.ADMIN_KEY || "change-me";
 const SITE_URL = (process.env.SITE_URL || "").replace(/\/+$/, "");
 const PUBLIC = path.join(__dirname, "public");
 const ORDERS = path.join(__dirname, "orders.json");
+const ORDERS_DELETED = path.join(__dirname, "orders-deleted.json"); // админ устгасан захиалгууд (сэргээх боломжтой байлгана)
 const PRODUCTS = path.join(__dirname, "products.json");
 const STOCK = path.join(__dirname, "stock.json");
 const SETTINGS = path.join(__dirname, "settings.json");
@@ -260,7 +261,8 @@ async function handleOrder(req, res) {
   const delivery = free ? 0 : shop.deliveryFee;
 
   let orders = readOrders();
-  reservedNo = Math.max(reservedNo, orders.length ? orders[orders.length - 1].orderNo : 1000) + 1;
+  // устгасан захиалгын дугаарыг дахин хэрэглэхгүй (нэхэмжлэх, үлдэгдлийн баримт хуучин дугаартай үлддэг)
+  reservedNo = Math.max(reservedNo, 1000, ...orders.map((x) => x.orderNo), ...readData(ORDERS_DELETED, []).map((x) => x.orderNo)) + 1;
   const order = {
     orderNo: reservedNo,
     token: crypto.randomBytes(16).toString("hex"),
@@ -412,6 +414,28 @@ async function adminUpdate(req, res) {
   }
   syncStock(o);
   writeOrders(orders);
+  send(res, 200, { ok: true });
+}
+
+async function adminDeleteOrder(req, res) {
+  const b = await readJson(req);
+  if (!b) return send(res, 400, { error: "Буруу хүсэлт" });
+  const orders = readOrders();
+  const i = orders.findIndex((x) => x.orderNo === Number(b.orderNo));
+  if (i < 0) return send(res, 404, { error: "Захиалга олдсонгүй" });
+  const o = orders[i];
+  if (o.stockDeducted) { // хасагдсан үлдэгдлийг буцаана
+    const docs = readStock();
+    addDoc(docs, { type: "return", orderNo: o.orderNo, note: "Захиалга #" + o.orderNo + " устгагдсан", items: o.items.map((x) => ({ id: x.id, name: x.name, qty: x.qty + (x.free || 0) })) });
+    writeData(STOCK, docs);
+    o.stockDeducted = false;
+  }
+  const gone = readData(ORDERS_DELETED, []);
+  gone.push({ ...o, deletedAt: new Date().toISOString() });
+  writeData(ORDERS_DELETED, gone);
+  orders.splice(i, 1);
+  writeOrders(orders);
+  console.log(`Захиалга устгагдлаа #${o.orderNo}: ${o.name} ${o.phone} — ${o.total}₮`);
   send(res, 200, { ok: true });
 }
 
@@ -693,7 +717,7 @@ async function adminPushTest(req, res) {
 
 const ADMIN_GET = { "/api/admin/push": adminPush, "/api/admin/orders": adminOrders, "/api/admin/products": adminProducts, "/api/admin/stock": adminStock, "/api/admin/settings": adminSettings };
 const ADMIN_POST = {
-  "/api/admin/order": adminUpdate, "/api/admin/product": adminSaveProduct, "/api/admin/product/delete": adminDeleteProduct,
+  "/api/admin/order": adminUpdate, "/api/admin/order/delete": adminDeleteOrder, "/api/admin/product": adminSaveProduct, "/api/admin/product/delete": adminDeleteProduct,
   "/api/admin/products/order": adminOrderProducts, "/api/admin/categories": adminSaveCategories,
   "/api/admin/upload": adminUpload, "/api/admin/stock": adminStockDoc, "/api/admin/stock/void": adminVoidDoc,
   "/api/admin/settings": adminSaveSettings,

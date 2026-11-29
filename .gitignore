@@ -4,6 +4,7 @@ node_modules/
 
 # Ажиллах үеийн өгөгдөл — захиалагчийн нэр, утас, хаяг агуулна. Репод оруулахгүй.
 orders.json
+orders-deleted.json
 stock.json
 products.json
 settings.json
