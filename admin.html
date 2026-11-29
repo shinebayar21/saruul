@@ -1109,6 +1109,35 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
     sel.onchange = function () { update(o, { fulfil: sel.value }); };
     return sel;
   }
+  // Хаягийн нүд: захиалагч буруу бичсэн бол утсаар тодруулаад эндээс засна
+  function editAddress(o) {
+    var ta = h("textarea", { value: o.address, rows: 4, maxLength: 300 });
+    var err = h("div", { className: "err" });
+    var save = h("button", { type: "submit", className: "btn pri", text: "Хадгалах" });
+    var form = h("form", { className: "form" }, [
+      h("div", { className: "f wide", text: "#" + o.orderNo + " · " + o.name + " · " + o.phone }),
+      h("label", { className: "f wide" }, ["Хүргэх хаяг", ta]),
+      o.addressOrig ? h("div", { className: "f wide", text: "Захиалагчийн анх бичсэн: " + o.addressOrig }) : null,
+      err, h("div", { className: "form-foot" }, [btn("Болих", closeModal), save]),
+    ]);
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      var v = ta.value.trim();
+      if (v.length < 5) { err.textContent = "Хаяг хэт богино байна"; ta.focus(); return; }
+      save.disabled = true;
+      api("/api/admin/order", { orderNo: o.orderNo, address: v }).then(function () {
+        closeModal();
+        return load().then(function () { setSub("✓ #" + o.orderNo + " захиалгын хаяг засагдлаа"); });
+      }).catch(function (ex) { err.textContent = "⚠ " + errText(ex); save.disabled = false; });
+    };
+    openModal("Хаяг засах", form);
+  }
+  function addrCell(o) {
+    return h("div", null, [h("div", { text: o.address }),
+      o.addressEditedAt ? h("div", { className: "muted small noprint", title: "Анх бичсэн: " + (o.addressOrig || ""), text: "хаяг зассан · " + stamp(o.addressEditedAt) }) : null,
+      o.note ? h("div", { className: "muted", text: "✎ " + o.note }) : null,
+      h("div", { className: "noprint" }, [btn("Хаяг засах", function () { editAddress(o); })])]);
+  }
   function drawOrders() {
     if (currentPage() === "orders") setSub(filtered().length + " захиалга · " + updatedAt);
     var shown = filtered();
@@ -1121,7 +1150,7 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
       return [
         h("div", null, [h("b", { text: "#" + o.orderNo }), h("div", { className: "muted", text: stamp(o.time) })]),
         h("div", null, [h("div", { text: o.name }), h("a", { href: "tel:" + o.phone, text: o.phone })]),
-        h("div", null, [h("div", { text: o.address }), o.note ? h("div", { className: "muted", text: "✎ " + o.note }) : null]),
+        addrCell(o),
         h("div", null, o.items.map(function (i) { return h("div", { text: i.name + " × " + i.qty + (i.free ? " + " + i.free + " үнэгүй" : "") + (i.off ? " · хөнгөлөлт −" + money(i.off) : "") }); })),
         N(money(o.total)),
         h("div", null, [paySel, payNote ? h("div", { className: "muted", text: payNote }) : null]),
@@ -1166,7 +1195,7 @@ input.bad, textarea.bad { border-color:var(--bad) !important; outline-color:var(
       return [
         h("div", null, [h("b", { text: "#" + o.orderNo }), h("div", { className: "muted", text: stamp(o.time) })]),
         h("div", null, [h("div", { text: o.name }), h("a", { href: "tel:" + o.phone, text: o.phone })]),
-        h("div", null, [h("div", { text: o.address }), o.note ? h("div", { className: "muted", text: "✎ " + o.note }) : null]),
+        addrCell(o),
         h("div", null, o.items.map(function (i) { return h("div", { text: i.name + " × " + i.qty + (i.free ? " + " + i.free + " үнэгүй" : "") + (i.off ? " · хөнгөлөлт −" + money(i.off) : "") }); })),
         { node: h("div", null, [money(o.total), o.status !== "paid" ? h("div", null, [payPill(o)]) : null]), num: true },
         h("div", null, [fulPill(o),

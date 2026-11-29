@@ -401,6 +401,15 @@ async function adminUpdate(req, res) {
     }
   }
   if (b.deliveryNote !== undefined) o.deliveryNote = clean(b.deliveryNote, 300);
+  if (b.address !== undefined) {
+    const address = clean(b.address, 300);
+    if (address.length < 5) return send(res, 400, { error: "Хаяг хэт богино байна" });
+    if (address !== o.address) {
+      if (o.addressOrig === undefined) o.addressOrig = o.address; // захиалагчийн анх бичсэн хаяг
+      o.address = address;
+      o.addressEditedAt = new Date().toISOString();
+    }
+  }
   syncStock(o);
   writeOrders(orders);
   send(res, 200, { ok: true });
