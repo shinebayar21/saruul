@@ -208,6 +208,20 @@
   if (SALE.length) barLink("🔥 Хямдрал", "/#sale", "sale", "hot");
   barLink("Шинэ бараа", "/#products", "new");
   CATS.forEach(function (c) { barLink(c, catHref(c), "c/" + c); });
+  // Утсанд: ангиллын мөр бургер цэс болно; доор нь толгойн холбоосууд (компьютер дээр харагдахгүй)
+  [].forEach.call(document.querySelectorAll(".nav a"), function (n) {
+    var a = el("a", "m-only", n.textContent); a.href = "/" + n.getAttribute("href"); bar.appendChild(a);
+  });
+  var topBar = document.querySelector("header.top");
+  function menu(open) {
+    topBar.classList.toggle("menu-open", open);
+    $("burger").setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  $("burger").onclick = function (e) { e.stopPropagation(); menu(!topBar.classList.contains("menu-open")); };
+  bar.addEventListener("click", function (e) { if (e.target.closest("a")) menu(false); });
+  document.addEventListener("click", function (e) { if (!e.target.closest("#catbar")) menu(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") menu(false); });
+  window.addEventListener("resize", function () { if (innerWidth > 760) menu(false); });
 
   // дугуй ангиллын тэмдгүүд
   if (CATS.length && !PAGE_ID) {
