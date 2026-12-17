@@ -1,0 +1,45 @@
+/* Шинэ жилийн чимэглэл (2026-12-17, эзний хүсэлтээр; world-war.win-ийнхтэй ижил санаа):
+   цас + гирлянд + hero дээр мэндчилгээ. newyear.js нь html.ny-on класс нэмж асаадаг,
+   2027-01-15-наас хойш өөрөө унтарна. ?ny=0 гэвэл унтраана.
+   Гараар арилгах: index.html дахь newyear.* хоёр мөрийг устгана. */
+
+.ny-snow { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 25; }
+
+/* Гирлянд: дээд цэсний доод ирмэгээс унжина, хоёр давхар чийдэн ээлжлэн анивчина */
+.ny-garland { position: absolute; left: 0; right: 0; top: 100%; height: 30px; pointer-events: none; overflow: hidden; }
+.ny-garland i { position: absolute; inset: 0; background-repeat: repeat-x; background-size: 200px 30px; background-position: center top; }
+.ny-garland .ny-wire {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='30' viewBox='0 0 200 30'%3E%3Cpath d='M0 1 Q50 17 100 1 T200 1' fill='none' stroke='%234a1330' stroke-width='1.4' stroke-opacity='.7'/%3E%3Cg fill='%234a1330'%3E%3Crect x='23' y='6' width='4' height='4' rx='1'/%3E%3Crect x='73' y='6' width='4' height='4' rx='1'/%3E%3Crect x='123' y='6' width='4' height='4' rx='1'/%3E%3Crect x='173' y='6' width='4' height='4' rx='1'/%3E%3C/g%3E%3C/svg%3E");
+}
+.ny-garland .ny-a {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='30' viewBox='0 0 200 30'%3E%3Cellipse cx='25' cy='15' rx='4.2' ry='6' fill='%23e8344e'/%3E%3Cellipse cx='125' cy='15' rx='4.2' ry='6' fill='%232fb866'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 0 4px rgba(232, 52, 78, .8)) drop-shadow(0 0 8px rgba(47, 184, 102, .45));
+  animation: ny-blink 2.4s ease-in-out infinite;
+}
+.ny-garland .ny-b {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='30' viewBox='0 0 200 30'%3E%3Cellipse cx='75' cy='15' rx='4.2' ry='6' fill='%23f0b429'/%3E%3Cellipse cx='175' cy='15' rx='4.2' ry='6' fill='%233a9bef'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 0 4px rgba(240, 180, 41, .85)) drop-shadow(0 0 8px rgba(58, 155, 239, .45));
+  animation: ny-blink 2.4s ease-in-out -1.2s infinite;
+}
+@keyframes ny-blink { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+
+/* Hero: өвлийн туяа + мэндчилгээний тууз */
+html.ny-on .hero {
+  background:
+    radial-gradient(ellipse 50% 60% at 85% 20%, rgba(255, 255, 255, .75), transparent 70%),
+    radial-gradient(ellipse 40% 50% at 10% 90%, rgba(199, 154, 91, .18), transparent 70%),
+    linear-gradient(135deg, #f8d5db 0%, #fde6e2 45%, #fdf3ea 100%);
+}
+.ny-greet {
+  display: inline-flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 7px 16px 7px 12px;
+  border-radius: 999px; background: linear-gradient(90deg, #8c1d3a, #6b1f43); color: #fff;
+  font-weight: 700; font-size: .92rem; letter-spacing: .02em; box-shadow: 0 6px 18px rgba(107, 31, 67, .25);
+}
+.ny-greet b { color: #f3d29a; font-weight: 800; }
+.ny-greet .ny-tree { font-size: 1.1rem; line-height: 1; }
+@media (max-width: 760px) {
+  .ny-garland { height: 22px; }
+  .ny-garland i { background-size: 146px 22px; }
+  .ny-greet { font-size: .85rem; }
+}
+@media (prefers-reduced-motion: reduce) { .ny-garland .ny-a, .ny-garland .ny-b { animation: none; } }
