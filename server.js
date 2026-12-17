@@ -363,7 +363,7 @@ function productPage(req, res, id) {
 // Дэлгүүрт харагдах бараа (идэвхтэй) + одоогийн үлдэгдэл
 function publicProducts() {
   const s = stockLevels();
-  return readProducts().filter((p) => p.active).map(({ active, createdAt, updatedAt, ...p }) => ({ ...p, stock: s[p.id] || 0 }));
+  return readProducts().filter((p) => p.active).map(({ active, updatedAt, ...p }) => ({ ...p, stock: s[p.id] || 0 }));
 }
 
 // ---------- админ ----------

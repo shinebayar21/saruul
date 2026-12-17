@@ -7,7 +7,7 @@
   <base href="/">
   <title>Saruul Store</title>
   <meta name="description" content="Saruul Store — онлайн дэлгүүр">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261217c">
   <!-- Шинэ жилийн чимэглэл (2026-12-17): 2027-01-15-наас өөрөө унтарна. Арилгах бол энэ хоёр мөрийг устга. -->
   <link rel="stylesheet" href="newyear.css?v=20261217b">
   <script src="newyear.js?v=20261217b" defer></script>
@@ -25,6 +25,8 @@
         🛒 <span>Сагс</span> <b id="cartCount">0</b>
       </button>
     </div>
+    <!-- Ангиллын мөр (market.mn маягаар): Хямдрал, Шинэ бараа, дараа нь админы ангиллууд -->
+    <nav class="catbar" id="catbar" aria-label="Ангилал"><div class="wrap catbar-in" id="catbarIn"></div></nav>
   </header>
 
   <main>
@@ -79,9 +81,29 @@
 
     <section class="wrap benefits" id="benefits"></section>
 
+    <section class="wrap" id="catIcons" hidden>
+      <h2>Ангилал</h2>
+      <div class="cat-icons" id="catIconRow"></div>
+    </section>
+
+    <section class="wrap" id="sale" hidden>
+      <div class="sec-head">
+        <h2>Хямдрал</h2>
+        <div class="arrows">
+          <button type="button" id="salePrev" aria-label="Өмнөх">‹</button>
+          <button type="button" id="saleNext" aria-label="Дараах">›</button>
+        </div>
+      </div>
+      <div class="grid row slide" id="saleRow"></div>
+    </section>
+
     <section class="wrap" id="products">
-      <h2 id="gridTitle">Манай бүтээгдэхүүн</h2>
+      <div class="sec-head">
+        <h2 id="gridTitle">Манай бүтээгдэхүүн</h2>
+        <a class="sec-link" id="gridBack" href="/#" hidden>← Бүх бараа</a>
+      </div>
       <div class="grid" id="grid"></div>
+      <div class="more-wrap"><button class="btn ghost" type="button" id="moreBtn" hidden>Цааш үзэх</button></div>
     </section>
 
     <section class="wrap" id="how">
@@ -158,6 +180,6 @@
 
   <script src="guard.js"></script>
   <script src="products.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=20261217c"></script>
 </body>
 </html>

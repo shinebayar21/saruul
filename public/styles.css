@@ -212,3 +212,48 @@ small.promo { display: block; margin: 0; font-size: .82rem; }
   .grid { grid-template-columns: 1fr 1fr; gap: 12px; }
   .card-body { padding: 12px; }
 }
+
+/* ангиллын мөр (толгойн доор) */
+.catbar { border-top: 1px solid var(--line); }
+.catbar-in { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-top: 7px; padding-bottom: 7px; white-space: nowrap; }
+.catbar-in::-webkit-scrollbar { display: none; }
+.catbar-in:empty { display: none; }
+.catbar a { flex: none; padding: 5px 12px; border-radius: 999px; font-size: .9rem; font-weight: 600; color: var(--muted); transition: .15s; }
+.catbar a:hover { color: var(--brand-dark); background: var(--card); }
+.catbar a.on { background: var(--brand); color: #fff; }
+.catbar a.hot { color: #c62828; }
+#sale, #products, #catIcons, #how { scroll-margin-top: 120px; }
+
+/* хэсгийн гарчиг + товч */
+.sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 44px; margin-bottom: 16px; }
+.sec-head h2 { margin: 0; }
+.sec-link { color: var(--muted); font-weight: 600; }
+.sec-link:hover { color: var(--brand-dark); }
+.arrows { display: flex; gap: 8px; }
+.arrows button { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); font-size: 1.4rem; line-height: 1; cursor: pointer; color: var(--ink); }
+.arrows button:hover { border-color: var(--brand); color: var(--brand-dark); }
+#sale .grid.row { scroll-snap-type: none; scrollbar-width: none; }
+#sale .grid.row::-webkit-scrollbar { display: none; }
+.more-wrap { text-align: center; margin-top: 22px; }
+
+/* дугуй ангиллын тэмдгүүд */
+#catIcons h2 { margin-top: 44px; }
+.cat-icons { display: flex; gap: 18px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
+.cat-icons::-webkit-scrollbar { display: none; }
+.cat-ico { flex: 0 0 auto; width: 120px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.cat-ico .ring { width: 110px; height: 110px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: linear-gradient(135deg, #f8d5db, #fdf1ea); border: 1px solid var(--line); font-family: var(--serif); font-size: 2rem; color: var(--brand); transition: .15s; }
+.cat-ico .ring img { width: 100%; height: 100%; object-fit: cover; }
+.cat-ico:hover .ring { transform: translateY(-3px); box-shadow: var(--shadow); }
+.cat-ico b { font-size: .88rem; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+@media (max-width: 760px) {
+  .sec-head { margin-top: 32px; }
+  .sec-head h2, #catIcons h2 { font-size: 1.3rem; }
+  #catIcons h2 { margin-top: 32px; }
+  .arrows { display: none; }
+  #sale .grid.row .card { flex-basis: 44vw; }
+  .cat-icons { gap: 12px; }
+  .cat-ico { width: 76px; }
+  .cat-ico .ring { width: 68px; height: 68px; font-size: 1.4rem; }
+  .cat-ico b { font-size: .78rem; }
+}

@@ -186,23 +186,101 @@
     c.appendChild(body);
     return c;
   }
+  // ---------- нүүр хуудас (market.mn маягаар) ----------
+  // Дээд мөрөнд ангиллууд; доор «Хямдрал» (хажуу тийш өөрөө гүйнэ), «Шинэ бараа» (доош тор).
+  // Ангилал дээр дарвал /#c/<нэр> → зөвхөн тэр ангиллын бараа.
+  var CATS = (window.CATEGORIES || []).filter(function (c) { return PRODUCTS.some(function (p) { return p.category === c; }); });
+  var isSale = function (p) { return p.oldPrice > p.price || /хямдрал/i.test(p.badge || ""); };
+  var SALE = PRODUCTS.filter(isSale);
+  // Шинэ эхэндээ (createdAt), ижил бол админы дараалал
+  var NEWEST = PRODUCTS.map(function (p, i) { return [p, i]; }).sort(function (a, b) {
+    return String(b[0].createdAt || "").localeCompare(String(a[0].createdAt || "")) || a[1] - b[1];
+  }).map(function (x) { return x[0]; });
+  var PAGE = 12, shown = 0, gridList = [];
+  var catHref = function (c) { return "/#c/" + encodeURIComponent(c); };
+
+  // дээд ангиллын мөр
+  var bar = $("catbarIn"), barLinks = [];
+  function barLink(text, href, key, cls) {
+    var a = el("a", cls || null, text); a.href = href; a.setAttribute("data-key", key);
+    bar.appendChild(a); barLinks.push(a);
+  }
+  if (SALE.length) barLink("🔥 Хямдрал", "/#sale", "sale", "hot");
+  barLink("Шинэ бараа", "/#products", "new");
+  CATS.forEach(function (c) { barLink(c, catHref(c), "c/" + c); });
+
+  // дугуй ангиллын тэмдгүүд
+  if (CATS.length && !PAGE_ID) {
+    CATS.forEach(function (c) {
+      var withImg = PRODUCTS.filter(function (p) { return p.category === c && p.image; })[0];
+      var a = el("a", "cat-ico"); a.href = catHref(c);
+      var ring = el("span", "ring");
+      if (withImg) { var im = el("img"); im.src = withImg.image; im.alt = ""; im.loading = "lazy"; ring.appendChild(im); }
+      else ring.textContent = c.charAt(0).toUpperCase();
+      a.appendChild(ring); a.appendChild(el("b", null, c));
+      $("catIconRow").appendChild(a);
+    });
+  }
+
+  // хямдралын мөр: 3 секунд тутам нэг бараагаар хажуу тийш, төгсгөлд хүрвэл эхэнд нь
+  function slideBy(row, dir) {
+    var c = row.firstElementChild; if (!c) return;
+    var step = c.getBoundingClientRect().width + parseFloat(getComputedStyle(row).columnGap || 0);
+    var end = row.scrollLeft + row.clientWidth >= row.scrollWidth - 4;
+    if (dir > 0 && end) row.scrollTo({ left: 0, behavior: "smooth" });
+    else if (dir < 0 && row.scrollLeft <= 4) row.scrollTo({ left: row.scrollWidth, behavior: "smooth" });
+    else row.scrollBy({ left: dir * step, behavior: "smooth" });
+  }
+  function autoSlide(row) {
+    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var hold = 0;
+    var pause = function () { hold = Date.now() + 6000; };
+    row.addEventListener("mouseenter", function () { hold = Infinity; });
+    row.addEventListener("mouseleave", function () { hold = 0; });
+    row.addEventListener("touchstart", pause, { passive: true });
+    row.addEventListener("wheel", pause, { passive: true });
+    setInterval(function () {
+      if (Date.now() < hold || document.hidden || !row.offsetParent) return;
+      slideBy(row, 1);
+    }, 3000);
+  }
+  if (SALE.length && !PAGE_ID) {
+    SALE.forEach(function (p) { $("saleRow").appendChild(card(p)); });
+    $("salePrev").onclick = function () { slideBy($("saleRow"), -1); };
+    $("saleNext").onclick = function () { slideBy($("saleRow"), 1); };
+    autoSlide($("saleRow"));
+  }
+
+  function moreGrid() {
+    gridList.slice(shown, shown + PAGE).forEach(function (p) { $("grid").appendChild(card(p)); });
+    shown = Math.min(gridList.length, shown + PAGE);
+    $("moreBtn").hidden = shown >= gridList.length;
+  }
+  $("moreBtn").onclick = moreGrid;
+
+  function route() {
+    if (PAGE_ID) return;
+    var m = /^#c\/(.+)$/.exec(location.hash), cat = null;
+    if (m) { try { cat = decodeURIComponent(m[1]); } catch (e) { cat = null; } }
+    if (cat !== null && CATS.indexOf(cat) < 0) cat = null;
+    var home = cat === null;
+    document.querySelector(".hero").hidden = $("benefits").hidden = $("how").hidden = !home;
+    $("catIcons").hidden = !home || !CATS.length;
+    $("sale").hidden = !home || !SALE.length;
+    $("gridTitle").textContent = home ? "Шинэ бараа" : cat;
+    $("gridBack").hidden = home;
+    gridList = home ? NEWEST : PRODUCTS.filter(function (p) { return p.category === cat; });
+    $("grid").textContent = ""; shown = 0; moreGrid();
+    barLinks.forEach(function (a) { a.classList.toggle("on", !home && a.getAttribute("data-key") === "c/" + cat); });
+    if (!home) window.scrollTo(0, 0);
+  }
+
   // Барааны хуудсанд бусад БҮХ бараа нэг мөрөнд, хажуу тийш гүйлгэж үзнэ
   var list = PAGE_ID ? PRODUCTS.filter(function (p) { return p.id !== PAGE_ID; }) : PRODUCTS;
   if (PAGE_ID) { $("grid").classList.add("row"); list.forEach(function (p) { $("grid").appendChild(card(p)); }); }
   else {
-    // Нүүр хуудас: ангилал бүр нэг мөр (админд тавьсан дарааллаар), хажуу тийш гүйлгэнэ. Ангилалгүй бараа хамгийн доор.
-    var CATS = window.CATEGORIES || [];
-    var groups = CATS.map(function (c) { return [c, PRODUCTS.filter(function (p) { return p.category === c; })]; }).filter(function (g) { return g[1].length; });
-    var rest = PRODUCTS.filter(function (p) { return CATS.indexOf(p.category) < 0; });
-    if (rest.length) groups.push([groups.length ? "Бусад" : "", rest]);
-    $("grid").className = "cats";
-    groups.forEach(function (g) {
-      var sec = el("div", "cat"), row = el("div", "grid row");
-      if (g[0]) sec.appendChild(el("h3", "cat-title", g[0]));
-      g[1].forEach(function (p) { row.appendChild(card(p)); });
-      sec.appendChild(row);
-      $("grid").appendChild(sec);
-    });
+    window.addEventListener("hashchange", route);
+    route();
   }
 
   // ---------- барааны хуудас /p/<id> ----------
