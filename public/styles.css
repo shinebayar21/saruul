@@ -234,6 +234,8 @@ small.promo { display: block; margin: 0; font-size: .82rem; }
 .arrows button:hover { border-color: var(--brand); color: var(--brand-dark); }
 #sale .grid.row { scroll-snap-type: none; scrollbar-width: none; }
 #sale .grid.row::-webkit-scrollbar { display: none; }
+#sale.fits .arrows { display: none; }
+#sale .grid.row .card { flex-grow: 1; max-width: 320px; } /* цөөн бол мөрийг дүүргэнэ */
 .more-wrap { text-align: center; margin-top: 22px; }
 
 /* дугуй ангиллын тэмдгүүд */

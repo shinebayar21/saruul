@@ -240,7 +240,7 @@
     row.addEventListener("touchstart", pause, { passive: true });
     row.addEventListener("wheel", pause, { passive: true });
     setInterval(function () {
-      if (Date.now() < hold || document.hidden || !row.offsetParent) return;
+      if (Date.now() < hold || document.hidden || !row.offsetParent || row.scrollWidth <= row.clientWidth + 4) return;
       slideBy(row, 1);
     }, 3000);
   }
@@ -249,6 +249,11 @@
     $("salePrev").onclick = function () { slideBy($("saleRow"), -1); };
     $("saleNext").onclick = function () { slideBy($("saleRow"), 1); };
     autoSlide($("saleRow"));
+    // Бараа мөрөнд багтаж байвал (гүйлгэх зүйлгүй) ‹ › товч харагдахгүй
+    var fitArrows = function () { var r = $("saleRow"); $("sale").classList.toggle("fits", r.scrollWidth <= r.clientWidth + 4); };
+    window.addEventListener("resize", fitArrows);
+    window.addEventListener("load", fitArrows);
+    setTimeout(fitArrows, 0);
   }
 
   function moreGrid() {
